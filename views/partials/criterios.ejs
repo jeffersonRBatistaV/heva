@@ -1,0 +1,27 @@
+<%# Criterios de una rúbrica con sus cinco niveles. Parámetros: criterios, selecciones %>
+<ul class="rubrica">
+  <% criterios.forEach(c => { const pts = [c.p1, c.p2, c.p3, c.p4, c.p5]; const ds = [c.d1, c.d2, c.d3, c.d4, c.d5]; const conDesc = ds.some(Boolean); %>
+    <li>
+      <fieldset class="panel crit-escala" data-criterio="<%= c.id %>">
+        <legend class="sr-only"><%= c.nombre %></legend>
+        <div class="crit-cab">
+          <div class="cuerpo">
+            <strong><%= c.nombre %></strong>
+            <% if (c.descripcion) { %><span class="texto"><%= c.descripcion %></span><% } %>
+          </div>
+          <span class="pts" data-obtenido><%= selecciones[c.id] ? pts[selecciones[c.id] - 1] : '—' %> / <%= c.p5 %> pts</span>
+        </div>
+        <div class="opciones <%= conDesc ? 'con-desc' : '' %>" role="radiogroup" aria-label="<%= c.nombre %>">
+          <% escala.forEach((palabra, i) => { %>
+            <label class="opcion o<%= i + 1 %>">
+              <input type="radio" name="c_<%= c.id %>" value="<%= i + 1 %>" data-p="<%= pts[i] %>" required <%= selecciones[c.id] === i + 1 ? 'checked' : '' %>>
+              <span class="opcion-txt"><%= palabra %> (<%= i %>)</span>
+              <span class="opcion-pts"><%= pts[i] %> pts</span>
+              <% if (ds[i]) { %><span class="opcion-desc"><%= ds[i] %></span><% } %>
+            </label>
+          <% }) %>
+        </div>
+      </fieldset>
+    </li>
+  <% }) %>
+</ul>

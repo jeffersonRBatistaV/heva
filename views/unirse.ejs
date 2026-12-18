@@ -1,0 +1,27 @@
+<%- include('partials/header', { titulo: 'Unirme a una sesión' }) %>
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><%= cuenta.nombre %></p>
+    <h1><%= sesion ? 'Unirme a ' + sesion.nombre : 'Unirme a una sesión' %></h1>
+    <p class="lead"><%= sesion ? 'Sesión de ' + fecha(sesion.fecha) + '. Al unirte, tu profesor y tus compañeros verán tu nombre.' : 'Escribe el código que te dio tu profesor.' %></p>
+  </div>
+</div>
+<section class="panel panel-pad">
+  <form method="post" action="/unirse" class="ingreso-form">
+    <% if (sesion) { %><input type="hidden" name="codigo" value="<%= sesion.codigo %>"><% } else { %>
+    <div class="campo">
+      <label for="u-codigo">Código de la sesión</label>
+      <input id="u-codigo" class="mono-in" name="codigo" value="<%= codigo %>" maxlength="20" required autocapitalize="characters" spellcheck="false">
+    </div>
+    <% } %>
+    <div class="campo">
+      <label for="u-matricula">Matrícula (opcional)</label>
+      <input id="u-matricula" class="mono-in" name="matricula" value="<%= matricula %>" maxlength="30" autocapitalize="characters" spellcheck="false" placeholder="2021-0456">
+      <span class="ayuda">Si tu profesor te agregó a su lista, escribe la misma matrícula para quedar en tu lugar.</span>
+    </div>
+    <% if (error) { %><p class="error" role="alert"><%- icono('alerta', 16) %><span><%= error %></span></p><% } %>
+    <button class="btn grande">Unirme</button>
+  </form>
+</section>
+<p><a href="/elegir-sesion">Volver a mis sesiones</a></p>
+<%- include('partials/footer') %>

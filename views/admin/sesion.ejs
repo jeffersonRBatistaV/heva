@@ -1,0 +1,462 @@
+<%- include('../partials/header', { titulo: s.nombre }) %>
+<%
+  const entraron = lista.filter(f => f.clave_propia).length;
+  const rubricaOk = Math.abs(suma - 100) < 0.001 && criterios.length > 0;
+  const enlace = origen + '/s/' + s.codigo;
+  const prep = [
+    { ok: lista.length > 0, titulo: 'Lista de participantes', txt: lista.length ? lista.length + ' estudiantes cargados' : 'Aún no hay nadie en la lista', ir: '#lista', accion: 'Cargar lista' },
+    { ok: rubricaOk, titulo: 'Rúbrica', txt: rubricaOk ? criterios.length + ' criterios, suman 100' : 'Los criterios no suman 100', ir: '#rubrica', accion: 'Revisar rúbrica' },
+    { ok: true, titulo: 'Mínimo para aprobar', txt: 'Aprueba con ' + s.umbral + ' puntos o más', ir: '#rubrica', accion: 'Cambiar' },
+    { ok: !!s.abierta, titulo: 'Sesión abierta', txt: s.abierta ? 'Abre la ronda de quien expone' : 'Cerrada: solo consulta', ir: '#compartir', accion: s.abierta ? 'Copiar enlace' : 'Abrir en Ajustes' },
+  ];
+%>
+<a href="/admin/sesiones" class="volver"><%- icono('flecha', 16) %>Todas las sesiones</a>
+
+<div class="page-head">
+  <div>
+    <div class="acciones" style="margin-bottom:8px">
+      <span class="chip-info <%= s.abierta ? 'abierta' : 'cerrada' %>"><%- icono(s.abierta ? 'check' : 'reloj', 12) %><%= s.abierta ? 'Abierta' : 'Cerrada' %></span>
+      <span class="chip-info ronda-<%= resumenRonda.estado %>"><%- icono(resumenRonda.estado === 'abierta' ? 'check' : resumenRonda.estado === 'cerrada' ? 'reloj' : 'x', 12) %><%= resumenRonda.texto %></span>
+      <span class="muted small"><%= fecha(s.fecha) %></span>
+    </div>
+    <h1><%= s.nombre %></h1>
+  </div>
+  <div class="acciones">
+    <a class="btn sec" href="/admin?sesion=<%= s.id %>">Ver dashboard</a>
+    <a class="btn sec" href="/admin/exportar.xlsx?sesion=<%= s.id %>"><%- icono('descargar', 16) %>Excel</a>
+    <form method="post" action="/admin/sesion/<%= s.id %>/estado"><button class="btn <%= s.abierta ? 'sec' : '' %>"><%= s.abierta ? 'Cerrar sesión' : 'Abrir sesión' %></button></form>
+  </div>
+</div>
+<% if (error) { %><div class="flash err" role="alert"><%- icono('alerta', 16) %><span><%= error %></span></div><% } %>
+
+<%
+  const ex = ronda.expositor;
+  const porExponer = cola.filter(f => !f.expuesto);
+
+  const sugerido = (porExponer[0] || cola[0] || {}).id;
+  const pctRonda = ronda.esperadas ? Math.round(ronda.recibidas / ronda.esperadas * 100) : (ex ? 100 : 0);
+  const multiple = s.modalidad !== 'grupal'; // en una sesión individual se puede elegir a varias personas a la vez
+%>
+<section class="panel panel-pad ronda <%= ex ? 'activa' : '' %>" id="ronda" aria-label="Ronda de evaluación"
+  <% if (ex) { %>data-ronda-sesion="<%= s.id %>" data-expositor="<%= ronda.miembros.map(m => m.id).join(',') %>" data-por-integrante="<%= ronda.porIntegrante ? '1' : '0' %>"<% } %>>
+  <% if (!s.abierta) { %>
+    <div class="ronda-info"><h2>Rondas de evaluación</h2><p class="small muted">La sesión está cerrada. Ábrela para iniciar rondas.</p></div>
+  <% } else if (ex) { %>
+    <div class="ronda-top">
+      <div class="ronda-info">
+        <p class="eyebrow"><span class="punto-vivo" aria-hidden="true"></span>Ronda abierta</p>
+        <% if (ronda.grupo) { %>
+          <h2>Expone <%= ronda.grupo %></h2>
+          <p class="small ink-2"><%= ronda.miembros.map(m => m.nombre).join(', ') %></p>
+        <% } else if (ronda.multiple) { %>
+          <h2>Exponen <%= ronda.miembros.length %> personas</h2>
+          <p class="small ink-2"><%= ronda.miembros.map(m => m.nombre).join(', ') %></p>
+        <% } else { %>
+          <h2>Expone <%= ex.nombre %></h2>
+        <% } %>
+        <% if (s.modalidad === 'grupal' && ronda.sinGrupo) { %>
+          <p class="small"><%= ronda.sinGrupo === 1 ? '1 estudiante no tiene grupo y puede exponer solo.' : ronda.sinGrupo + ' estudiantes no tienen grupo y pueden exponer solos.' %></p>
+        <% } %>
+      </div>
+      <div class="ronda-acciones">
+        <form method="post" action="/admin/sesion/<%= s.id %>/ronda/cerrar"><button class="btn sec">Cerrar ronda</button></form>
+      </div>
+    </div>
+    <div class="ronda-avance">
+      <div class="minibar" role="img" aria-label="<%= ronda.recibidas %> de <%= ronda.esperadas %> ya evaluaron"><span data-ronda-barra style="width: <%= pctRonda %>%"></span></div>
+      <p class="small ink-2"><strong data-ronda-recibidas><%= ronda.recibidas %></strong> de <span data-ronda-esperadas><%= ronda.esperadas %></span> ya evaluaron</p>
+      <p class="ronda-todos" data-ronda-todos <%= ronda.completa ? '' : 'hidden' %>>Todos evaluaron</p>
+    </div>
+    <div class="ronda-listas">
+      <details class="ronda-lista" open>
+        <summary>Ya evaluaron <span data-ronda-n-ok><%= ronda.evaluaron.length %></span></summary>
+        <ul data-ronda-evaluaron>
+          <% if (!ronda.evaluaron.length) { %><li class="muted">Nadie todavía</li><% } %>
+          <% ronda.evaluaron.forEach(p => { %><li><span>✓ <%= p.nombre %></span></li><% }) %>
+        </ul>
+      </details>
+      <details class="ronda-lista" open>
+        <summary>Faltan <span data-ronda-n-faltan><%= ronda.faltan.length %></span></summary>
+        <ul data-ronda-faltan>
+          <% if (!ronda.faltan.length) { %><li class="muted">Nadie</li><% } %>
+          <% ronda.faltan.forEach(p => { %><li><span><%= p.nombre %></span><% if (ronda.porIntegrante && p.total > 1) { %><span class="muted"><%= p.hechos %> de <%= p.total %></span><% } %></li><% }) %>
+        </ul>
+      </details>
+    </div>
+    <% if (cola.length) { %>
+    <form method="post" action="/admin/sesion/<%= s.id %>/ronda/siguiente" class="ronda-siguiente">
+      <div>
+        <h3>Siguiente ronda</h3>
+        <p class="small muted"><%= multiple ? 'Marca a quienes exponen juntos. Al cerrar y abrir, esta ronda termina y empieza la nueva.' : 'Elige a quien expone ahora. Al cerrar y abrir, esta ronda termina y empieza la nueva.' %></p>
+      </div>
+      <%- include('_selector-expositores', { cola, multiple, sugerido, suf: 'siguiente' }) %>
+      <button class="btn" data-requiere-seleccion>Cerrar y abrir siguiente</button>
+    </form>
+    <% } %>
+  <% } else if (!lista.length) { %>
+    <div class="ronda-info"><h2>Ninguna ronda abierta</h2><p class="small muted">Carga la lista de participantes para poder abrir rondas.</p></div>
+  <% } else { %>
+    <div class="ronda-top">
+      <div class="ronda-info">
+        <h2>Ninguna ronda abierta</h2>
+        <p class="small muted"><%= ronda.expusieron %> de <%= ronda.participantes %> ya expusieron. <%= multiple ? 'Elige a quienes exponen ahora (puedes marcar a varios a la vez): mientras la ronda esté abierta, solo se evalúa su trabajo.' : 'Elige quién expone ahora: mientras la ronda esté abierta, solo se evalúa ese trabajo.' %></p>
+        <% if (s.modalidad === 'grupal' && ronda.sinGrupo) { %>
+          <p class="small"><%= ronda.sinGrupo === 1 ? '1 estudiante no tiene grupo y puede exponer solo.' : ronda.sinGrupo + ' estudiantes no tienen grupo y pueden exponer solos.' %></p>
+        <% } %>
+      </div>
+      <form method="post" action="/admin/sesion/<%= s.id %>/ronda" class="ronda-abrir">
+        <%- include('_selector-expositores', { cola, multiple, sugerido, suf: 'abrir' }) %>
+        <button class="btn" data-requiere-seleccion>Abrir ronda</button>
+      </form>
+    </div>
+  <% } %>
+</section>
+
+<section class="panel" aria-label="Preparación de la sesión">
+  <ul class="prep" id="prep">
+    <% prep.forEach(p => { %>
+      <li class="<%= p.ok ? 'hecho' : '' %>">
+        <span class="marca-prep" aria-hidden="true"><%- p.ok ? icono('check', 14) : '' %></span>
+        <div><strong><%= p.titulo %></strong><span><%= p.txt %></span><a href="<%= p.ir %>" data-ir-pestana><%= p.accion %></a></div>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+
+<section class="kpis kpis-3" aria-label="Resumen de la sesión">
+  <a class="panel kpi kpi-link" href="#lista" data-ir-pestana><span class="label">Participantes</span><span class="valor"><%= s.n_participantes %></span><span class="nota"><%= entraron %> ya se registraron</span></a>
+  <a class="panel kpi kpi-link" href="/admin/evaluaciones?sesion=<%= s.id %>"><span class="label">Evaluaciones</span><span class="valor"><%= s.n_evaluaciones %></span><span class="nota">Ver el registro</span></a>
+  <a class="panel kpi kpi-link" href="#rubrica" data-ir-pestana><span class="label">Mínimo para aprobar</span><span class="valor"><%= s.umbral %><small> de 100</small></span><span class="nota"><%= s.rubrica_general ? 'Rúbrica general' : 'Rúbrica propia' %></span></a>
+</section>
+
+<nav class="pestanas" aria-label="Secciones de la sesión" id="pestanas-sesion">
+  <a href="#lista" data-pestana="lista">Participantes <span class="cuenta"><%= lista.length %></span></a>
+  <% if (s.modalidad === 'grupal') { %><a href="#grupos" data-pestana="grupos">Grupos <span class="cuenta"><%= grupos.length %></span></a><% } %>
+  <a href="#compartir" data-pestana="compartir">Compartir enlace</a>
+  <a href="#rubrica" data-pestana="rubrica">Rúbrica y mínimo</a>
+  <a href="#datos" data-pestana="datos">Ajustes</a>
+</nav>
+
+<!-- Participantes -->
+<section class="panel panel-pestana" id="lista" data-panel-pestana="lista">
+  <div class="panel-head">
+    <div>
+      <h2>Lista de participantes</h2>
+      <p>Solo pueden registrarse los estudiantes de esta lista. La primera vez cada uno crea su cuenta con su matrícula y una contraseña; después entra con matrícula y contraseña. Revisa bien las matrículas: quien conozca una puede registrarse con ella.</p>
+    </div>
+    <a class="small" href="/admin/plantilla.xlsx"><%- icono('descargar', 14) %> Plantilla de Excel</a>
+  </div>
+
+  <% if (importe) { %>
+  <div class="importe" role="status">
+    <div class="importe-cifras">
+      <strong>Importación de <%= importe.archivo %></strong>
+      <span><b><%= importe.agregados %></b> agregados</span>
+      <% if (importe.actualizados) { %><span><b><%= importe.actualizados %></b> nombres actualizados</span><% } %>
+      <% if (importe.sinCambios) { %><span><b><%= importe.sinCambios %></b> ya estaban en la lista</span><% } %>
+      <% if (importe.totalOmitidas) { %><span class="omit"><b><%= importe.totalOmitidas %></b> filas omitidas</span><% } %>
+    </div>
+    <% if (!importe.conEncabezado) { %><p class="muted small">No se encontraron encabezados "Nombre" y "Matrícula", así que se usó la columna A como nombre y la B como matrícula.</p><% } %>
+    <% if (importe.omitidas.length) { %>
+      <ul class="omitidas">
+        <% importe.omitidas.forEach(o => { %><li>Fila <%= o.fila %>: <%= o.texto %>. <%= o.motivo.charAt(0).toUpperCase() + o.motivo.slice(1) %>.</li><% }) %>
+        <% if (importe.totalOmitidas > importe.omitidas.length) { %><li class="muted">Y <%= importe.totalOmitidas - importe.omitidas.length %> filas más.</li><% } %>
+      </ul>
+    <% } %>
+  </div>
+  <% } %>
+
+  <div class="lista-acciones">
+    <form method="post" action="/admin/sesion/<%= s.id %>/importar" enctype="multipart/form-data" class="cargar" id="form-importar">
+      <div class="campo">
+        <label for="archivo">Importar desde Excel o CSV</label>
+        <input id="archivo" name="archivo" type="file" accept=".xlsx,.csv" required>
+        <span class="ayuda">Columnas "Nombre completo" (o "Nombre" y "Apellidos") y "Matrícula". Máximo 2 MB.</span>
+      </div>
+      <label class="check-linea"><input type="checkbox" name="actualizar" value="1"> Actualizar el nombre si la matrícula ya está en la lista</label>
+      <div><button class="btn sec">Importar lista</button></div>
+    </form>
+    <form method="post" action="/admin/sesion/<%= s.id %>/participantes" class="cargar" id="form-agregar">
+      <div class="campo"><label for="n-nombre">Agregar a mano</label><input id="n-nombre" name="nombre" maxlength="80" required placeholder="Nombre completo"></div>
+      <div class="campo"><label for="n-matricula" class="sr-only">Matrícula</label><input id="n-matricula" name="matricula" maxlength="30" required placeholder="Matrícula" autocapitalize="characters"></div>
+      <div><button class="btn"><%- icono('mas', 16) %>Agregar participante</button></div>
+    </form>
+  </div>
+
+  <% if (lista.length > 8) { %>
+    <div style="padding: 0 24px 14px"><label class="buscar"><span class="sr-only">Buscar en la lista</span><%- icono('buscar', 16) %><input type="search" id="buscar" placeholder="Buscar por nombre o matrícula" data-filtro="#tabla-lista tbody tr:not(.fila-editar)"></label></div>
+  <% } %>
+  <div class="tabla-wrap">
+    <table class="tabla" id="tabla-lista">
+      <thead><tr><th>Participante</th><th class="solo-ancho">Registrado</th><th class="der solo-ancho">Recibidas</th><th class="der solo-ancho">Hechas</th><th class="der">Trabajo</th><th class="der solo-ancho">Defensa</th><th class="der solo-ancho">Autoeval.</th><th></th></tr></thead>
+      <tbody>
+        <% if (!lista.length) { %><tr><td colspan="8"><div class="vacio"><strong>La lista está vacía</strong><span>Importa un Excel o agrega a los estudiantes a mano. También puedes compartir el código o el enlace de la sesión: cada estudiante se une con su cuenta.</span></div></td></tr><% } %>
+        <% lista.forEach(f => { %>
+          <tr data-texto="<%= (f.nombre + ' ' + f.matricula).toLowerCase() %>">
+            <td><a href="/admin/participante/<%= f.id %>" class="persona" style="text-decoration:none; color:inherit"><strong><%= f.nombre %></strong><span><%= f.matricula %><%= s.modalidad === 'grupal' ? ' · ' + (f.grupo || 'sin grupo') : '' %><%= ronda.expositor && (ronda.grupo ? f.grupo === ronda.grupo : ronda.expositor.id === f.id) ? ' · exponiendo ahora' : f.expuso_en ? ' · ya expuso' : ' · por exponer' %></span></a></td>
+            <td class="solo-ancho"><% if (f.clave_propia) { %><span class="chip-info abierta" title="Ya se unió con su cuenta"><%- icono('check', 12) %>Sí</span><% } else { %><span class="chip-info cerrada">Aún no</span><% } %></td>
+            <td class="der solo-ancho"><%= f.n_eval %></td>
+            <td class="der solo-ancho"><%= f.hechas %></td>
+            <td class="der puntaje"><%= f.promedio ?? '—' %></td>
+            <td class="der solo-ancho"><%= f.promedio_defensa ?? '—' %></td>
+            <td class="der solo-ancho"><%= f.autoeval ?? '—' %></td>
+            <td class="der acciones-fila">
+              <button type="button" class="link" data-editar="<%= f.id %>">Editar</button>
+                            <form method="post" action="/admin/participante/<%= f.id %>/borrar"><input type="hidden" name="volver" value="/admin/sesion/<%= s.id %>#lista"><button class="link peligro" data-confirmar="¿Quitar a <%= f.nombre %> de la lista?" data-detalle="Ya no podrá entrar, y se borrarán sus <%= f.n_eval %> evaluaciones recibidas y <%= f.hechas %> hechas. No se puede deshacer." data-escribir="<%= f.matricula %>" data-accion="Quitar de la lista">Quitar</button></form>
+            </td>
+          </tr>
+          <tr class="fila-editar" data-de="<%= f.id %>" hidden>
+            <td colspan="8">
+              <form method="post" action="/admin/participante/<%= f.id %>/editar" class="form-linea" style="grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto auto">
+                <input type="hidden" name="volver" value="/admin/sesion/<%= s.id %>#lista">
+                <input name="nombre" value="<%= f.nombre %>" maxlength="80" required aria-label="Nombre completo">
+                <input name="matricula" value="<%= f.matricula %>" maxlength="30" required aria-label="Matrícula">
+                <button class="btn chico">Guardar</button>
+                <button type="button" class="btn sec chico" data-editar="<%= f.id %>">Cancelar</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="tabla-pie"><span><%= entraron %> de <%= lista.length %> ya se registraron</span><span><%= lista.length %> en la lista</span></div>
+</section>
+
+<% if (s.modalidad === 'grupal') {
+     // Quien ya expuso no cambia de grupo, y a un grupo que ya expuso no entra nadie más
+     const sueltos = sinGrupo.filter(p => !p.expuso_en);
+     const sueltosExpusieron = sinGrupo.filter(p => p.expuso_en);
+     const gruposLibres = grupos.filter(g => !g.expuso);
+%>
+<section class="panel panel-pad panel-pestana" id="grupos" data-panel-pestana="grupos">
+  <div class="acciones" style="justify-content:space-between; align-items:start">
+    <div>
+      <h2>Grupos</h2>
+      <p class="muted small" style="margin-top:4px">
+        <%= s.formacion === 'estudiantes' ? 'Los estudiantes arman sus grupos.' : 'Tú armas los grupos.' %>
+        Máximo <%= s.max_grupo %> integrantes.
+        La ventana está <%= s.formacion_abierta ? 'abierta' : 'cerrada' %><%= s.formacion_abierta ? '' : ': solo tú puedes mover integrantes' %>.
+        Se cierra sola al abrir la primera ronda.
+        Quien ya expuso no cambia de grupo: si alguien falta el día de su exposición, quítalo antes de abrir la ronda.
+      </p>
+    </div>
+    <form method="post" action="/admin/sesion/<%= s.id %>/grupos/formacion">
+      <input type="hidden" name="abierta" value="<%= s.formacion_abierta ? '0' : '1' %>">
+      <button class="btn sec"><%= s.formacion_abierta ? 'Cerrar ventana' : 'Abrir ventana' %></button>
+    </form>
+  </div>
+
+  <form method="post" action="/admin/sesion/<%= s.id %>/grupos" class="nuevo-grupo" data-max-grupo="<%= s.max_grupo %>">
+    <div>
+      <h3>Nuevo grupo</h3>
+      <p class="muted small">Marca estudiantes sin grupo. No puedes pasar de <%= s.max_grupo %>.</p>
+    </div>
+    <% if (!lista.length) { %>
+      <p class="muted">Agrega estudiantes en Participantes para armar grupos.</p>
+    <% } else if (!sueltos.length) { %>
+      <p class="muted"><%= sinGrupo.length ? 'Quienes no tienen grupo ya expusieron.' : 'Todos tienen grupo.' %></p>
+    <% } else { %>
+      <ul class="checks-grupo">
+        <% sueltos.forEach(p => { %>
+          <li><label class="check-linea"><input type="checkbox" name="integrantes" value="<%= p.id %>"> <%= p.nombre %></label></li>
+        <% }) %>
+      </ul>
+      <button class="btn">Nuevo grupo</button>
+    <% } %>
+  </form>
+
+  <% if (grupos.length) { %>
+  <div class="grupos-grid">
+    <% grupos.forEach(g => { %>
+      <article class="grupo-card">
+        <form method="post" action="/admin/sesion/<%= s.id %>/grupos/renombrar" class="form-linea">
+          <input type="hidden" name="actual" value="<%= g.nombre %>">
+          <input name="nombre" value="<%= g.nombre %>" maxlength="40" required aria-label="Nombre de <%= g.nombre %>">
+          <button class="btn sec chico">Renombrar</button>
+        </form>
+        <ul class="miembros-grupo">
+          <% g.miembros.forEach(m => { %>
+            <li>
+              <span><%= m.nombre %></span>
+              <% if (m.expuso_en) { %><span class="muted small">Ya expuso</span><% } else { %>
+              <form method="post" action="/admin/sesion/<%= s.id %>/grupos/quitar">
+                <input type="hidden" name="participante" value="<%= m.id %>">
+                <button class="link">Quitar</button>
+              </form>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+        <p class="muted small"><%= g.miembros.length %> de <%= s.max_grupo %></p>
+        <% if (g.expuso) { %><p class="muted small">Ya expuso: no se puede disolver ni agregar a nadie más.</p><% } else { %>
+        <form method="post" action="/admin/sesion/<%= s.id %>/grupos/disolver">
+          <input type="hidden" name="grupo" value="<%= g.nombre %>">
+          <button class="link peligro" data-confirmar="¿Disolver <%= g.nombre %>?" data-detalle="Sus integrantes quedarán sin grupo." data-accion="Disolver">Disolver</button>
+        </form>
+        <% } %>
+      </article>
+    <% }) %>
+  </div>
+  <% } %>
+
+  <div>
+    <h3>Sin grupo</h3>
+    <% if (!lista.length) { %>
+      <p class="muted small">Cuando haya estudiantes sin grupo, aparecerán aquí.</p>
+    <% } else if (!sinGrupo.length) { %>
+      <p class="muted small">Nadie está sin grupo.</p>
+    <% } else { %>
+      <ul class="miembros-grupo sueltos">
+        <% sueltos.forEach(p => { %>
+          <li>
+            <span><%= p.nombre %></span>
+            <% if (gruposLibres.length) { %>
+            <form method="post" action="/admin/sesion/<%= s.id %>/grupos/agregar" class="form-linea">
+              <input type="hidden" name="participante" value="<%= p.id %>">
+              <label class="sr-only" for="agregar-<%= p.id %>">Grupo para <%= p.nombre %></label>
+              <select id="agregar-<%= p.id %>" name="grupo" required>
+                <option value="">Agregar a…</option>
+                <% gruposLibres.forEach(g => { %>
+                  <option value="<%= g.nombre %>" <%= g.miembros.length >= s.max_grupo ? 'disabled' : '' %>><%= g.nombre %> (<%= g.miembros.length %> de <%= s.max_grupo %>)</option>
+                <% }) %>
+              </select>
+              <button class="btn sec chico">Agregar</button>
+            </form>
+            <% } %>
+          </li>
+        <% }) %>
+        <% sueltosExpusieron.forEach(p => { %><li><span><%= p.nombre %></span><span class="muted small">Ya expuso</span></li><% }) %>
+      </ul>
+    <% } %>
+  </div>
+</section>
+<% } %>
+
+<!-- Compartir -->
+<section class="panel panel-pad compartir panel-pestana" id="compartir" data-panel-pestana="compartir">
+  <div>
+    <h2>Enlace de la sesión</h2>
+    <p class="muted small" style="margin-top:4px">Compártelo con tus estudiantes, o dales el código <strong class="mono"><%= s.codigo %></strong>. Al abrirlo entran con su cuenta (o crean una) y se unen a esta sesión.<%= s.abierta ? '' : ' La sesión está cerrada: no admite estudiantes nuevos.' %></p>
+  </div>
+  <div class="enlace">
+    <input id="enlace-sesion" value="<%= enlace %>" readonly aria-label="Enlace de la sesión">
+    <button type="button" class="btn" data-copiar="#enlace-sesion">Copiar enlace</button>
+  </div>
+  <form method="post" action="/admin/sesion/<%= s.id %>/enlace" class="acciones">
+    <button class="link" data-confirmar="¿Generar un enlace nuevo?" data-detalle="El enlace actual dejará de funcionar. Quienes lo tengan necesitarán el nuevo para entrar." data-accion="Generar enlace nuevo">Generar un enlace nuevo</button>
+    <span class="muted small">El anterior dejará de funcionar.</span>
+  </form>
+
+  <div class="invitar">
+    <h3>Invitar por correo</h3>
+    <p class="muted small">Cada correo recibe el enlace de la sesión. Escribe uno por línea (o separados por comas).<% if (config.topeEstudiantes) { %> Máximo <%= config.topeEstudiantes %> estudiantes por sesión.<% } %></p>
+    <form method="post" action="/admin/sesion/<%= s.id %>/invitar" class="ingreso-form">
+      <textarea name="correos" rows="4" aria-label="Correos a invitar" placeholder="ana@correo.com&#10;beto@correo.com" <%= s.abierta ? '' : 'disabled' %>></textarea>
+      <div><button class="btn sec" <%= s.abierta ? '' : 'disabled' %>>Enviar invitaciones</button></div>
+    </form>
+    <% if (invitaciones.length) { %>
+    <table class="tabla">
+      <thead><tr><th>Correo</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        <% invitaciones.forEach(i => { %>
+          <tr>
+            <td class="mono"><%= i.correo %></td>
+            <td><% if (i.participante_id) { %><span class="chip-info abierta"><%- icono('check', 12) %>Se unió</span><% } else if (i.enviada_en) { %><span class="chip-info cerrada">Invitado el <%= fecha(i.enviada_en) %></span><% } else { %><span class="chip-info cerrada">No se pudo enviar</span><% } %></td>
+            <td class="der"><% if (!i.participante_id) { %><form method="post" action="/admin/sesion/<%= s.id %>/invitacion/<%= i.id %>/borrar"><button class="link peligro">Quitar</button></form><% } %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </div>
+</section>
+
+<!-- Rúbrica y umbral -->
+<section class="panel panel-pad panel-pestana" id="rubrica" data-panel-pestana="rubrica">
+  <div>
+    <h2>Rúbricas y mínimo para aprobar</h2>
+    <p class="muted small" style="margin-top:4px">Cada instrumento da una nota independiente sobre 100. El estado de aprobación se calcula con el Trabajo.</p>
+  </div>
+  <form method="post" action="/admin/sesion/<%= s.id %>/rubrica" style="display:grid; gap:16px" id="form-rubrica-sesion">
+    <% instrumentos.forEach(i => { %>
+      <fieldset class="campo" data-envios="<%= i.envios %>" data-inicial="<%= i.valor %>">
+        <legend><%= i.nombre %></legend>
+        <p class="muted small">
+          <% if (i.rubricaId) { %><%= i.criterios.length %> criterios activos, <%= i.suma %> puntos. <%= plural(i.envios, 'envío', 'envíos') %>. <a href="/admin/rubrica/<%= i.rubricaId %>">Editar <%= i.valor === 'general' ? 'la rúbrica general' : 'la rúbrica de esta sesión' %></a>
+          <% } else { %>Desactivada en esta sesión.<% } %>
+        </p>
+        <div class="opcion-rubrica">
+          <label><input type="radio" name="<%= i.campo %>" value="general" <%= i.valor === 'general' ? 'checked' : '' %>><span><strong>Rúbrica general</strong><small>Compartida; sus cambios afectan a todas las sesiones que la usan.</small></span></label>
+          <label><input type="radio" name="<%= i.campo %>" value="propia" <%= i.valor === 'propia' ? 'checked' : '' %>><span><strong>Rúbrica propia</strong><small><%= i.valor === 'propia' ? 'Esta sesión ya tiene la suya.' : 'Copia de la general, solo para esta sesión.' %></small></span></label>
+          <% if (i.tipo !== 'trabajo') { %>
+            <label><input type="radio" name="<%= i.campo %>" value="ninguna" <%= i.valor === 'ninguna' ? 'checked' : '' %>><span><strong>Ninguna</strong><small>No se pide en esta sesión.</small></span></label>
+          <% } %>
+        </div>
+      </fieldset>
+    <% }) %>
+    <div class="campo">
+      <label for="umbral">Mínimo para aprobar</label>
+      <div class="umbral-campo">
+        <span>Aprueba con</span>
+        <input id="umbral" name="umbral" type="number" min="1" max="100" step="0.5" value="<%= s.umbral %>" required>
+        <span>puntos o más, de 100</span>
+        <span class="ayuda">Es el puntaje mínimo aprobatorio: con <%= s.umbral %>, un promedio de <%= s.umbral %> exacto aprueba.</span>
+      </div>
+    </div>
+    <div class="acciones"><button class="btn" id="btn-guardar-rubrica">Guardar rúbricas y mínimo</button><span class="muted small">Cambiar la rúbrica no recalcula lo ya enviado; cambiar el umbral sí actualiza los estados.</span></div>
+  </form>
+</section>
+
+<!-- Ajustes -->
+<div class="panel-pestana" id="datos" data-panel-pestana="datos">
+  <section class="panel panel-pad" style="display:grid; gap:14px">
+    <div><h2>Nombre, fecha y estado</h2><p class="muted small" style="margin-top:4px">Los estudiantes ven el nombre y la fecha al elegir la sesión. El tipo de exposición puede ser individual o grupal.</p></div>
+    <form method="post" action="/admin/sesion/<%= s.id %>" id="form-ajustes" data-evals="<%= s.n_envios %>" data-modalidad-inicial="<%= s.modalidad || 'individual' %>" data-calificacion-inicial="<%= s.calificacion_grupo || 'grupo' %>" style="display:grid; gap:16px">
+      <div class="form-linea tres">
+        <div class="campo"><label for="e-nombre">Nombre</label><input id="e-nombre" name="nombre" value="<%= s.nombre %>" maxlength="120" required></div>
+        <div class="campo"><label for="e-fecha">Fecha</label><input id="e-fecha" name="fecha" type="date" value="<%= s.fecha %>" required></div>
+        <div class="campo"><label for="e-abierta">Estado</label>
+          <select id="e-abierta" name="abierta"><option value="1" <%= s.abierta ? 'selected' : '' %>>Abierta</option><option value="0" <%= s.abierta ? '' : 'selected' %>>Cerrada</option></select>
+        </div>
+      </div>
+      <fieldset class="campo">
+        <legend>Tipo de exposición</legend>
+        <div class="opcion-rubrica">
+          <label><input type="radio" name="modalidad" value="individual" <%= s.modalidad !== 'grupal' ? 'checked' : '' %>><span><strong>Individual</strong><small>Cada estudiante expone y se evalúa por su cuenta.</small></span></label>
+          <label><input type="radio" name="modalidad" value="grupal" <%= s.modalidad === 'grupal' ? 'checked' : '' %>><span><strong>Grupal</strong><small>Exponen por grupos. Pasar a individual no borra los grupos.</small></span></label>
+        </div>
+      </fieldset>
+      <div class="opciones-grupo" data-opciones-grupo <%= s.modalidad === 'grupal' ? '' : 'hidden' %>>
+        <fieldset class="campo">
+          <legend>¿Quién forma los grupos?</legend>
+          <div class="opcion-rubrica">
+            <label><input type="radio" name="formacion" value="profesor" <%= s.formacion !== 'estudiantes' ? 'checked' : '' %>><span><strong>El profesor</strong><small>Tú armas los grupos en la pestaña Grupos.</small></span></label>
+            <label><input type="radio" name="formacion" value="estudiantes" <%= s.formacion === 'estudiantes' ? 'checked' : '' %>><span><strong>Los estudiantes</strong><small>Ellos crean grupos y se unen mientras la ventana esté abierta.</small></span></label>
+          </div>
+        </fieldset>
+        <fieldset class="campo">
+          <legend>¿Cómo se califica al grupo?</legend>
+          <div class="opcion-rubrica">
+            <label><input type="radio" name="calificacion_grupo" value="grupo" <%= s.calificacion_grupo !== 'integrante' ? 'checked' : '' %>><span><strong>Una calificación para todo el grupo</strong><small>Cada compañero llena la rúbrica una vez y esa nota cuenta igual para todos.</small></span></label>
+            <label><input type="radio" name="calificacion_grupo" value="integrante" <%= s.calificacion_grupo === 'integrante' ? 'checked' : '' %>><span><strong>Una calificación para cada integrante</strong><small>Cada compañero llena la rúbrica una vez por integrante, uno tras otro.</small></span></label>
+          </div>
+        </fieldset>
+        <div class="campo">
+          <label for="e-max">Máximo de integrantes por grupo</label>
+          <input id="e-max" name="max_grupo" type="number" min="2" max="10" step="1" value="<%= s.max_grupo || 3 %>" required>
+          <span class="ayuda">De 2 a 10. Bajar el máximo no saca a quien ya está en un grupo más grande.</span>
+        </div>
+      </div>
+      <label class="check-linea"><input type="checkbox" name="tardia_abierta" value="1" <%= s.tardia_abierta ? 'checked' : '' %>> Evaluación tardía abierta: quien no evaluó a tiempo puede enviar lo que le falte mientras la sesión esté abierta (lo ya enviado no se cambia)</label>
+      <% if (s.n_envios) { %><p class="small ink-2">Esta sesión ya tiene evaluaciones. Si pasas a individual o cambias cómo se califica al grupo, se pide confirmación. Los grupos y las notas ya guardadas se conservan.</p><% } %>
+      <div><button class="btn" type="submit" id="btn-guardar-ajustes">Guardar</button></div>
+    </form>
+  </section>
+  <section class="panel panel-pad zona-peligro" style="display:grid; gap:10px">
+    <h2>Eliminar sesión</h2>
+    <p class="ink-2 small">Borra la sesión con todos sus participantes y evaluaciones. No se puede deshacer. Si solo quieres que no se use más, ciérrala.</p>
+    <form method="post" action="/admin/sesion/<%= s.id %>/borrar"><button class="btn peligro" data-confirmar="¿Eliminar la sesión <%= s.nombre %>?" data-detalle="Se borrarán <%= s.n_participantes %> participantes y <%= s.n_envios %> envíos<%= s.rubrica_general ? '' : ', y la rúbrica propia de la sesión' %>. No se puede deshacer." data-escribir="<%= s.nombre %>" data-accion="Eliminar sesión"><%- icono('basura', 16) %>Eliminar sesión</button></form>
+  </section>
+</div>
+<%- include('../partials/footer') %>

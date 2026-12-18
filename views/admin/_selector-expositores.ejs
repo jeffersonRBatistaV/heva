@@ -1,0 +1,29 @@
+<%
+  // Selector de quien expone, con buscador. En las sesiones individuales se pueden marcar varias personas
+  // (ronda improvisada: cada compañero las evalúa una por una); en las grupales se elige un solo grupo o persona.
+  // Parámetros: cola (colaExposicion), multiple, sugerido (id marcado de entrada) y suf (para ids únicos).
+  const secciones = [['Por exponer', cola.filter(f => !f.expuesto)], ['Ya expusieron', cola.filter(f => f.expuesto)]];
+%>
+<div class="selector-expositores" data-selector-expositores data-multiple="<%= multiple ? '1' : '0' %>">
+  <label class="buscar" for="buscar-<%= suf %>">
+    <span class="sr-only">Buscar a quien expone</span><%- icono('buscar', 16) %>
+    <input id="buscar-<%= suf %>" type="search" placeholder="Buscar por nombre o matrícula" autocomplete="off" data-selector-buscar>
+  </label>
+  <div class="selector-lista" role="group" aria-label="<%= multiple ? 'Quiénes exponen en esta ronda' : 'Quién expone' %>">
+    <% secciones.forEach(([titulo, items]) => { if (!items.length) return; %>
+      <p class="selector-titulo"><%= titulo %> · <%= items.length %></p>
+      <ul>
+        <% items.forEach(f => { %>
+          <li data-texto="<%= [f.etiqueta, f.detalle, f.matricula].filter(Boolean).join(' ').toLowerCase() %>">
+            <label class="check-linea">
+              <input type="<%= multiple ? 'checkbox' : 'radio' %>" name="<%= multiple ? 'participantes' : 'participante' %>" value="<%= f.id %>" <%= String(f.id) === String(sugerido) ? 'checked' : '' %>>
+              <span><strong><%= f.etiqueta %></strong><% if (f.detalle) { %><small class="muted"> · <%= f.detalle %></small><% } %></span>
+            </label>
+          </li>
+        <% }) %>
+      </ul>
+    <% }) %>
+    <p class="muted small selector-vacio" hidden>Nadie coincide con la búsqueda.</p>
+  </div>
+  <p class="small muted selector-cuenta" aria-live="polite" data-selector-cuenta></p>
+</div>

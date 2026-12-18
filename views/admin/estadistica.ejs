@@ -1,0 +1,307 @@
+<%
+  const f2 = (x) => (x == null ? '—' : Number(x).toFixed(2));
+  const f1 = (x) => (x == null ? '—' : Number(x).toFixed(1));
+  const sig = (x) => (x == null ? '—' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1));
+  const s = filtro.sesion;
+  const a = analisis;
+  const nomInstr = (instrumentos.find((i) => i.tipo === instrumento) || {}).nombre || 'Trabajo';
+  const acciones = s ? `<a class="btn sec" href="/admin/estadistica.csv?sesion=${s.id}">${icono('descargar', 16)}Descargar datos (CSV)</a><a class="btn sec" href="/admin/estadistica.csv?sesion=${s.id}&anonimo=1" title="Cambia nombres y grupos por códigos al azar">${icono('descargar', 16)}CSV anónimo</a>` : '';
+  const ETQ = {
+    severo: ['severo', 'Severo'], generoso: ['generoso', 'Generoso'], halo: ['aviso', 'Efecto halo'], plano: ['aviso', 'Misma nota a todos'],
+  };
+  const alfaTxt = (x) => x == null ? null : x >= 0.9 ? 'excelente' : x >= 0.8 ? 'buena' : x >= 0.7 ? 'aceptable' : x >= 0.6 ? 'cuestionable' : x >= 0.5 ? 'pobre' : 'inaceptable';
+%>
+<%- include('../partials/header', { titulo: 'Estadística' }) %>
+<%- include('_nav', { tituloPagina: 'Estadística', exportar: false, acciones, bajada: 'Las preguntas que un estadístico le haría a la heteroevaluación. Nada de esto cambia las notas: es solo información.' }) %>
+<%- include('_filtros', { accion: '/admin/estadistica' }) %>
+
+<% if (!s) { %>
+  <div class="panel vacio"><strong>Elige una sesión</strong><span>Cada sesión tiene su propia rúbrica y sus propios evaluadores, así que el análisis se hace sesión por sesión.</span></div>
+<% } else { %>
+
+<% if (instrumentos.length > 1) { %>
+<nav class="pestanas" aria-label="Instrumento">
+  <% instrumentos.forEach(i => { %><a href="/admin/estadistica?sesion=<%= s.id %>&instrumento=<%= i.tipo %>" class="<%= i.tipo === instrumento ? 'on' : '' %>"><%= i.nombre %></a><% }) %>
+</nav>
+<% } %>
+
+<% if (!a.notas.notasIndividuales) { %>
+  <div class="panel vacio"><strong>Aún no hay evaluaciones de <%= nomInstr %></strong><span>Los análisis aparecen cuando los compañeros empiecen a evaluar en esta sesión.</span></div>
+<% } else { const d = a.notas.descriptiva; %>
+
+<% if (a.porGrupo) { %><p class="ink-2 small est-nota">Sesión grupal calificada por grupo: cada grupo cuenta una vez, y cada evaluador cuenta una vez por grupo.</p><% } %>
+
+<!-- 1. Descriptiva -->
+<h2 class="est-pregunta"><span>1</span>¿Cómo quedaron las notas?</h2>
+<section class="kpis" aria-label="Estadística descriptiva">
+  <div class="panel kpi hero">
+    <span class="label">Media</span>
+    <span class="valor"><%= f1(d.media) %><small> /100</small></span>
+    <span class="nota">Promedio de las notas finales de <%= plural(d.n, a.porGrupo ? 'grupo' : 'expositor', a.porGrupo ? 'grupos' : 'expositores') %></span>
+  </div>
+  <div class="panel kpi">
+    <span class="label">Mediana</span>
+    <span class="valor"><%= f1(d.mediana) %></span>
+    <span class="nota">La mitad sacó más de esto</span>
+  </div>
+  <div class="panel kpi">
+    <span class="label">Desviación estándar</span>
+    <span class="valor"><%= f1(d.de) %></span>
+    <span class="nota">CV <%= d.cv != null ? d.cv + '%' : '—' %> · muestral (n − 1)</span>
+  </div>
+  <div class="panel kpi">
+    <span class="label">Rango intercuartílico</span>
+    <span class="valor"><%= f1(d.q1) %>–<%= f1(d.q3) %></span>
+    <span class="nota">Mín. <%= f1(d.min) %> · máx. <%= f1(d.max) %> · asimetría <%= f2(d.asimetria) %></span>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Notas que recibió cada <%= a.porGrupo ? 'grupo' : 'expositor' %></h2><p>Diagrama de caja: la caja va del primer al tercer cuartil, la línea gruesa es la mediana, el rombo la media y los bigotes llegan hasta 1.5 veces el rango intercuartílico. Los círculos rojos son notas atípicas. La línea vertical marca el mínimo para aprobar (<%= s.umbral %>).</p></div></div>
+  <div class="chart-box"><div class="chart" data-chart="cajas" aria-label="Diagrama de caja por expositor"></div></div>
+</section>
+
+<!-- 2. Confiabilidad -->
+<h2 class="est-pregunta"><span>2</span>¿Puedo confiar en las notas?</h2>
+<div class="dash-grid">
+  <section class="panel panel-pad est-bloque">
+    <h3>Concordancia entre evaluadores</h3>
+    <% const icc = a.notas.icc; %>
+    <% if (!icc) { %>
+      <p class="muted">Hace falta que al menos dos expositores tengan varias notas.</p>
+    <% } else { %>
+      <dl class="est-cifras">
+        <div><dt>ICC(1)</dt><dd><%= f2(icc.icc) %></dd><span class="etq <%= icc.nivel === 'pobre' ? 'severo' : icc.nivel === 'moderada' ? 'aviso' : 'generoso' %>"><%= icc.nivel %></span></div>
+        <div><dt>ICC(1,k)</dt><dd><%= f2(icc.icck) %></dd><span class="etq <%= icc.nivelK === 'pobre' ? 'severo' : icc.nivelK === 'moderada' ? 'aviso' : 'generoso' %>"><%= icc.nivelK %></span></div>
+      </dl>
+      <p class="small ink-2">ICC(1) mide cuánto coincide <strong>un evaluador cualquiera</strong> con los demás; ICC(1,k) mide la confiabilidad del <strong>promedio</strong>, que es la nota que recibe cada estudiante (k = <%= f1(icc.n0) %>). ANOVA de un factor: F(<%= icc.glEntre %>, <%= icc.glDentro %>) = <%= f2(icc.F) %>. Interpretación de Koo y Li (2016).</p>
+    <% } %>
+  </section>
+  <section class="panel panel-pad est-bloque">
+    <h3>¿Cuántos evaluadores hacen falta?</h3>
+    <% const sb = a.notas.spearmanBrown; %>
+    <% if (!sb) { %>
+      <p class="muted">Se calcula cuando el ICC(1) es positivo.</p>
+    <% } else { %>
+      <p class="est-destacado">Para una confiabilidad de 0.80 hacen falta <strong><%= sb.para08 %></strong> evaluadores por <%= a.porGrupo ? 'grupo' : 'expositor' %>. Hoy reciben <strong><%= f1(a.notas.kActual) %></strong> en promedio.</p>
+      <table class="tabla tabla-mini">
+        <thead><tr><th>Evaluadores</th><% sb.tabla.forEach(t => { %><th class="der"><%= t.k %></th><% }) %></tr></thead>
+        <tbody><tr><td>Confiabilidad</td><% sb.tabla.forEach(t => { %><td class="der"><%= f2(t.confiabilidad) %></td><% }) %></tr></tbody>
+      </table>
+      <p class="small ink-2">Profecía de Spearman-Brown a partir del ICC(1). Para 0.70 hacen falta <%= sb.para07 %>; para 0.90, <%= sb.para09 %>.</p>
+    <% } %>
+  </section>
+</div>
+
+<section class="panel" id="tabla-notas">
+  <div class="panel-head"><div><h2>Qué tan segura es cada nota</h2><p>IC 95 % de la media con t de Student. <b>No concluyente</b>: el intervalo contiene el mínimo para aprobar (<%= s.umbral %>), así que con estos datos no se puede afirmar si aprueba. Si la media y la mediana difieren en 5 puntos o más, se indica qué nota pesó más.</p></div></div>
+  <div class="tabla-wrap" style="margin-top:10px">
+    <table class="tabla">
+      <thead><tr><th><%= a.porGrupo ? 'Grupo' : 'Expositor' %></th><th class="der">n</th><th class="der">Media</th><th class="der">DE</th><th class="der">IC 95 %</th><th class="der">Mediana</th><th class="der">Media recortada</th><th>Avisos</th></tr></thead>
+      <tbody>
+        <% a.notas.filas.filter(x => x.n).forEach(x => { %>
+          <tr>
+            <td><% if (x.esGrupo) { %><span class="persona"><strong><%= x.nombre %></strong><span><%= x.integrantes.join(', ') %></span></span><% } else { %><a class="persona" href="/admin/participante/<%= x.ids[0] %>" style="text-decoration:none; color:inherit"><strong><%= x.nombre %></strong></a><% } %></td>
+            <td class="der"><%= x.n %></td>
+            <td class="der puntaje"><%= f1(x.media) %></td>
+            <td class="der"><%= f1(x.de) %></td>
+            <td class="der"><%= x.icInf != null ? f1(x.icInf) + '–' + f1(x.icSup) : '—' %></td>
+            <td class="der"><%= f1(x.mediana) %></td>
+            <td class="der"><%= f1(x.recortada) %></td>
+            <td class="etqs">
+              <% if (x.noConcluyente) { %><span class="etq aviso">No concluyente</span><% } %>
+              <% if (x.pocas) { %><span class="etq neutra">Pocas notas</span><% } %>
+              <% if (x.movio) { %><a class="etq severo" href="/admin/participante/<%= x.movio.evaluador %>" title="Puso <%= x.movio.nota %>, <%= sig(x.movio.desvio) %> puntos respecto de la media de los demás">Una nota la movió: <%= x.movio.nombre %> (<%= sig(x.movio.desvio) %>)</a><% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% const sinNota = a.notas.filas.filter(x => !x.n).length; %>
+  <div class="tabla-pie"><span>Media recortada al 20 %: sin la quinta parte de las notas de cada extremo (desde 5 notas quita una por lado), como mean(x, trim = 0.2) en R.</span><span><%= sinNota ? plural(sinNota, 'sin notas todavía', 'sin notas todavía') : '' %></span></div>
+</section>
+
+<!-- 3. Evaluadores -->
+<% const ev = a.evaluadores; %>
+<h2 class="est-pregunta"><span>3</span>¿Los estudiantes evalúan con justicia?</h2>
+<section class="panel">
+  <div class="panel-head"><div><h2>Cada evaluador frente al consenso</h2><p><b>Desvío</b>: cuánto se aleja, en promedio, de la media que dieron los demás al mismo <%= a.porGrupo ? 'grupo' : 'expositor' %>. <b>Severo</b> o <b>generoso</b>: |z| ≥ 1.5 entre los evaluadores y al menos 5 puntos. <b>Efecto halo</b>: marca el mismo nivel en todos los criterios en el 80 % de sus evaluaciones o más. <b>Misma nota a todos</b>: DE de sus notas menor que 1.</p></div></div>
+  <div class="tabla-wrap" style="margin-top:10px">
+    <table class="tabla">
+      <thead><tr><th>Evaluador</th><th class="der">Evaluaciones</th><th class="der">Nota media que da</th><th class="der">DE</th><th class="der">Desvío</th><th class="der">z</th><th class="der">Halo</th><th></th></tr></thead>
+      <tbody>
+        <% ev.filas.forEach(x => { %>
+          <tr>
+            <td><a class="persona" href="/admin/participante/<%= x.id %>" style="text-decoration:none; color:inherit"><strong><%= x.nombre %></strong></a></td>
+            <td class="der"><%= x.n %></td>
+            <td class="der"><%= f1(x.media) %></td>
+            <td class="der"><%= f1(x.de) %></td>
+            <td class="der"><%= sig(x.sesgo) %></td>
+            <td class="der"><%= f2(x.z) %></td>
+            <td class="der"><%= x.halo %>%</td>
+            <td class="etqs"><% x.etiquetas.forEach(t => { %><span class="etq <%= ETQ[t][0] %>"><%= ETQ[t][1] %></span><% }) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="dash-grid">
+  <section class="panel">
+    <div class="panel-head"><div><h2>Notas atípicas</h2><p>Se alejan más de 2 DE de lo que dieron los demás (con al menos 3 notas más) y por 10 puntos o más.</p></div></div>
+    <div class="tabla-wrap" style="margin-top:10px">
+      <table class="tabla">
+        <tbody>
+          <% if (!ev.atipicas.length) { %><tr><td><div class="vacio"><span>No hay notas atípicas.</span></div></td></tr><% } %>
+          <% ev.atipicas.slice(0, 8).forEach(x => { %>
+            <tr><td><a class="persona" href="/admin/participante/<%= x.evaluador %>" style="text-decoration:none; color:inherit"><strong><%= x.de %> → <%= x.a %></strong><span>Puso <%= x.nota %>; los demás, <%= f1(x.consenso) %></span></a></td><td class="der"><span class="etq <%= x.desvio < 0 ? 'severo' : 'generoso' %>"><%= sig(x.desvio) %></span></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (ev.atipicas.length > 8) { %><div class="tabla-pie"><span>Las 8 más alejadas.</span><span>Hay <%= ev.atipicas.length - 8 %> más</span></div><% } %>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Favores mutuos</h2><p>A le puso a B y B a A, las dos notas 10 puntos o más por encima de lo que dieron los demás, descontando lo generoso que es cada uno con todos.</p></div></div>
+    <div class="tabla-wrap" style="margin-top:10px">
+      <table class="tabla">
+        <tbody>
+          <% if (!ev.reciprocas.length) { %><tr><td><div class="vacio"><span>No hay parejas que se favorezcan.</span></div></td></tr><% } %>
+          <% ev.reciprocas.forEach(x => { %>
+            <tr><td><span class="persona"><strong><%= x.a %> ↔ <%= x.b %></strong><span><%= x.a %> puso <%= x.notaAB %> (<%= sig(x.desvioAB) %>) · <%= x.b %> puso <%= x.notaBA %> (<%= sig(x.desvioBA) %>)</span></span></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel ancho">
+    <% const o = ev.orden; %>
+    <div class="panel-head"><div><h2>¿Influye el orden de exposición?</h2><p>
+      <% if (!o) { %>Hace falta que al menos 4 <%= a.porGrupo ? 'grupos' : 'expositores' %> hayan expuesto.
+      <% } else if (o.efecto) { %>Cada turno <%= o.pendiente > 0 ? 'suma' : 'resta' %> <strong><%= f1(Math.abs(o.pendiente)) %></strong> puntos en promedio: los que expusieron <%= o.pendiente > 0 ? 'al final' : 'al principio' %> sacaron más. r de Pearson = <%= f2(o.r) %> (IC 95 %: <%= f2(o.icInf) %> a <%= f2(o.icSup) %>, n = <%= o.n %>).
+      <% } else { %>Sin evidencia de que el turno afecte la nota: r de Pearson = <%= f2(o.r) %>, IC 95 % de <%= f2(o.icInf) %> a <%= f2(o.icSup) %> (incluye el 0, n = <%= o.n %>). Recta de mínimos cuadrados: <%= sig(o.pendiente) %> puntos por turno.<% } %>
+    </p></div></div>
+    <% if (o) { %><div class="chart-box"><div class="chart" data-chart="orden" aria-label="Promedio según el turno de exposición"></div></div><% } %>
+  </section>
+</div>
+
+<!-- 4. Rúbrica -->
+<% const rb = a.rubrica; %>
+<h2 class="est-pregunta"><span>4</span>¿La rúbrica mide bien?</h2>
+<section class="panel">
+  <div class="panel-head"><div>
+    <h2>Consistencia interna: α de Cronbach = <%= f2(rb.alfa) %><% if (rb.alfa != null) { %> <span class="etq <%= rb.alfa >= 0.7 ? 'generoso' : rb.alfa >= 0.6 ? 'aviso' : 'severo' %>"><%= alfaTxt(rb.alfa) %></span><% } %></h2>
+    <p>Con <%= plural(rb.n, 'evaluación completa', 'evaluaciones completas') %> y <%= rb.k %> criterios. Si un criterio tiene un «α sin él» mayor que el α total, quitarlo haría la rúbrica más consistente. <b>No distingue</b>: el 80 % o más eligió el mismo nivel, o la DE del nivel es menor que 0.5.</p>
+  </div></div>
+  <div class="tabla-wrap" style="margin-top:10px">
+    <table class="tabla">
+      <thead><tr><th>Criterio</th><th class="der">Puntos medios</th><th>Niveles elegidos</th><th class="der">Nivel más frecuente</th><th class="der">DE del nivel</th><th class="der">α sin él</th><th></th></tr></thead>
+      <tbody>
+        <% rb.items.forEach((c, i) => { const max = Math.max(1, ...c.conteo); %>
+          <tr>
+            <td><span class="persona"><strong>C<%= i + 1 %>. <%= c.nombre %></strong></span></td>
+            <td class="der"><%= f1(c.media) %> <span class="muted small">/ <%= c.puntos %></span></td>
+            <td><span class="mini-dist" title="<%= escala.map((t, j) => t + ': ' + c.conteo[j]).join(' · ') %>"><% c.conteo.forEach(n => { %><i style="height:<%= Math.round(n / max * 100) %>%"></i><% }) %></span></td>
+            <td class="der"><%= c.n ? escala[c.conteo.indexOf(Math.max(...c.conteo))] + ' · ' + c.modal + '%' : '—' %></td>
+            <td class="der"><%= f2(c.deNivel) %></td>
+            <td class="der <%= c.alfaSin != null && rb.alfa != null && c.alfaSin > rb.alfa ? 'est-sube' : '' %>"><%= f2(c.alfaSin) %></td>
+            <td class="etqs"><% if (c.noDistingue) { %><span class="etq aviso">No distingue</span><% } %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="panel">
+  <div class="panel-head"><div><h2>Correlación entre criterios</h2><p>r de Pearson entre los puntos de cada par de criterios. Dos criterios con r ≥ 0.90 probablemente miden lo mismo<%= rb.redundantes.length ? ': ' + rb.redundantes.map(x => x.a + ' y ' + x.b + ' (' + f2(x.r) + ')').join('; ') : '' %>.</p></div></div>
+  <div class="chart-box"><div class="chart" data-chart="calor" aria-label="Mapa de calor de correlaciones entre criterios"></div></div>
+</section>
+
+<!-- 5. Autoevaluación -->
+<% const au = a.autoevaluacion; %>
+<% if (au) { %>
+<h2 class="est-pregunta"><span>5</span>¿Se conocen a sí mismos?</h2>
+<% if (!au.n) { %>
+  <div class="panel vacio"><strong>Aún no hay con qué comparar</strong><span>Aparece cuando haya estudiantes con autoevaluación y con notas de sus compañeros.</span></div>
+<% } else { %>
+<section class="kpis" aria-label="Autoevaluación frente a compañeros">
+  <div class="panel kpi hero">
+    <span class="label">Sesgo de la autoevaluación</span>
+    <span class="valor"><%= sig(au.sesgo) %><small> pts</small></span>
+    <span class="nota"><%= au.sesgoInf != null ? 'IC 95 %: ' + sig(au.sesgoInf) + ' a ' + sig(au.sesgoSup) : 'Hacen falta más datos para el IC' %></span>
+  </div>
+  <div class="panel kpi">
+    <span class="label">Pearson</span>
+    <span class="valor"><%= f2(au.pearson) %></span>
+    <span class="nota"><%= au.pearsonInf != null ? 'IC 95 %: ' + f2(au.pearsonInf) + ' a ' + f2(au.pearsonSup) : '—' %></span>
+  </div>
+  <div class="panel kpi">
+    <span class="label">Spearman</span>
+    <span class="valor"><%= f2(au.spearman) %></span>
+    <span class="nota"><%= au.spearmanInf != null ? 'IC 95 %: ' + f2(au.spearmanInf) + ' a ' + f2(au.spearmanSup) : '—' %></span>
+  </div>
+  <div class="panel kpi">
+    <span class="label">Estudiantes</span>
+    <span class="valor"><%= au.n %></span>
+    <span class="nota">Con autoevaluación y notas de compañeros</span>
+  </div>
+</section>
+<div class="dash-grid">
+  <section class="panel">
+    <div class="panel-head"><div><h2>Su nota frente a la de sus compañeros</h2><p>Bloque de <%= nomInstr %> de la autoevaluación, en % del máximo. Por encima de la diagonal se ponen más nota que la que les dieron.</p></div></div>
+    <div class="chart-box"><div class="chart" data-chart="auto" aria-label="Autoevaluación frente a compañeros"></div></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Efecto Dunning-Kruger</h2><p>Diferencia media (auto − compañeros) según el cuartil de la nota de los compañeros. Si el efecto existe, Q1 (los de nota más baja) se sobreestima más.</p></div></div>
+    <div class="chart-box">
+      <% if (!au.cuartiles) { %><div class="vacio" style="padding:36px 12px"><span>Hacen falta al menos 8 estudiantes con autoevaluación.</span></div><% } else { const tope = Math.max(5, ...au.cuartiles.map(c => Math.abs(c.dif || 0))); %>
+        <ul class="div-barras">
+          <% au.cuartiles.forEach(c => { const w = c.dif == null ? 0 : Math.round(Math.abs(c.dif) / tope * 50); %>
+            <li title="<%= c.nombres.join(', ') %>"><span class="dv-et"><%= c.etiqueta %><small> n = <%= c.n %></small></span><span class="dv-pista"><i class="<%= c.dif < 0 ? 'neg' : 'pos' %>" style="width:<%= w %>%"></i></span><b><%= sig(c.dif) %></b></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Por criterio</h2><p>Dónde más se sobreestiman (arriba) y dónde se subestiman (abajo), en % del máximo de cada criterio.</p></div></div>
+    <div class="tabla-wrap" style="margin-top:10px">
+      <table class="tabla">
+        <thead><tr><th>Criterio</th><th class="der">Ellos mismos</th><th class="der">Compañeros</th><th class="der">Diferencia</th></tr></thead>
+        <tbody>
+          <% au.criterios.forEach(c => { %><tr><td><%= c.nombre %></td><td class="der"><%= f1(c.yo) %>%</td><td class="der"><%= f1(c.ellos) %>%</td><td class="der"><span class="etq <%= c.dif >= 10 ? 'aviso' : c.dif <= -10 ? 'neutra' : 'plana' %>"><%= sig(c.dif) %></span></td></tr><% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Por estudiante</h2><p>Se sobreestima o se subestima cuando la diferencia es de 10 puntos o más.</p></div></div>
+    <div class="tabla-wrap" style="margin-top:10px">
+      <table class="tabla">
+        <thead><tr><th>Estudiante</th><th class="der">Se puso</th><th class="der">Le dieron</th><th class="der">Diferencia</th></tr></thead>
+        <tbody>
+          <% au.personas.forEach(p => { %><tr><td><a href="/admin/participante/<%= p.id %>" style="color:inherit; text-decoration:none"><strong><%= p.nombre %></strong></a></td><td class="der"><%= f1(p.yo) %></td><td class="der"><%= f1(p.ellos) %></td><td class="der"><% if (p.dif >= 10) { %><span class="etq aviso">Se sobreestima <%= sig(p.dif) %></span><% } else if (p.dif <= -10) { %><span class="etq neutra">Se subestima <%= sig(p.dif) %></span><% } else { %><%= sig(p.dif) %><% } %></td></tr><% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<% } %>
+<% } %>
+
+<%
+  const datos = {
+    umbral: s.umbral,
+    cajas: a.notas.filas.filter(x => x.n).map(x => ({ nombre: x.nombre, n: x.n, media: x.media, caja: x.caja, notas: x.notas })),
+    orden: ev.orden,
+    calor: { nombres: rb.nombres, matriz: rb.matriz },
+    auto: au && au.n ? au.personas : null,
+  };
+%>
+<script nonce="<%= nonce %>" type="application/json" id="datos-dashboard"><%- JSON.stringify(datos).replace(/</g, '\\u003c') %></script>
+<script src="/charts.js?v=<%= assetVer %>"></script>
+<% } %>
+<% } %>
+<%- include('../partials/footer') %>

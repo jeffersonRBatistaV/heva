@@ -1,0 +1,39 @@
+<%- include('partials/header', { titulo: 'Términos y privacidad' }) %>
+<div class="page-head">
+  <div>
+    <h1>Términos y privacidad</h1>
+    <p class="lead">Lo que aceptas al crear una cuenta en <%= config.nombre %> y qué hacemos con tus datos. Es un servicio gratuito.</p>
+  </div>
+</div>
+<section class="panel panel-pad prosa">
+  <h2>El servicio</h2>
+  <p><%= config.nombre %> sirve para que un profesor organice evaluaciones entre pares con rúbrica y para que sus estudiantes participen en ellas. Se ofrece gratis y tal como está, sin garantía de disponibilidad. Puede cambiar, tener límites de uso (por ejemplo, <%= config.topeSesiones || 'sin límite de' %> sesiones abiertas por profesor y <%= config.topeEstudiantes || 'sin límite de' %> estudiantes por sesión) o dejar de ofrecerse; si eso pasa, se avisará con tiempo para descargar los resultados.</p>
+
+  <h2>Tu cuenta</h2>
+  <ul>
+    <li>Una cuenta es de una sola persona. No compartas tu contraseña.</li>
+    <li>Usa tu nombre real: tus profesores y compañeros lo verán.</li>
+    <li>No uses el servicio para molestar, suplantar a otros ni subir datos de personas sin su permiso. Una cuenta que lo haga puede ser desactivada.</li>
+  </ul>
+
+  <h2>Qué datos guardamos</h2>
+  <ul>
+    <li>De tu cuenta: nombre, correo, contraseña cifrada (nadie puede leerla), fecha de registro y último ingreso.</li>
+    <li>De cada sesión: la lista de participantes (nombre y matrícula, si la hay), las calificaciones y comentarios que cada uno da y recibe, y en qué rondas estuvo conectado.</li>
+    <li>Una cookie para mantener tu ingreso abierto. No usamos publicidad ni rastreadores de terceros, y no vendemos ni cedemos tus datos.</li>
+  </ul>
+
+  <h2>Quién ve qué</h2>
+  <ul>
+    <li>El profesor de una sesión ve las calificaciones y comentarios de su sesión, con el nombre de quien evalúa.</li>
+    <li>Como estudiante ves tu propio resultado; no ves quién te calificó.</li>
+    <li>El administrador de la plataforma puede ver todos los datos para dar soporte, resolver problemas y desactivar cuentas que abusen del servicio. No los usa para nada más.</li>
+  </ul>
+
+  <h2>Correos</h2>
+  <p>Solo te escribimos para confirmar tu cuenta, recuperar tu contraseña o cuando un profesor te invita a una sesión.</p>
+
+  <h2>Contacto</h2>
+  <p><% if (config.contacto) { %>Para dudas, borrar tu cuenta o pedir tus datos, escribe a <a href="mailto:<%= config.contacto %>"><%= config.contacto %></a>.<% } else { %>Para dudas, borrar tu cuenta o pedir tus datos, escribe al administrador de la plataforma.<% } %></p>
+</section>
+<%- include('partials/footer') %>

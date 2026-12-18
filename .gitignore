@@ -1,0 +1,20 @@
+node_modules/
+
+# Configuración local
+.env
+.env.*
+!.env.example
+
+# Datos, respaldos y registros
+data/
+backups/
+*.db
+*.db-*
+*.sqlite*
+*.log
+correos.jsonl
+
+# Listas y exportaciones
+*.xls
+*.xlsx
+*.csv

@@ -1,0 +1,25 @@
+<%- include('partials/header', { titulo: 'Contraseña nueva' }) %>
+<div class="page-head">
+  <div>
+    <h1>Crea una contraseña nueva</h1>
+    <p class="lead">Al guardarla se cierran tus ingresos abiertos en otros dispositivos.</p>
+  </div>
+</div>
+<section class="panel panel-pad">
+  <form method="post" action="/restablecer/<%= token %>" class="ingreso-form">
+    <div class="campos-par">
+      <div class="campo">
+        <label for="rs-nueva">Contraseña nueva</label>
+        <input id="rs-nueva" name="nueva" type="password" minlength="8" maxlength="100" required autocomplete="new-password">
+        <span class="ayuda">Al menos 8 caracteres.</span>
+      </div>
+      <div class="campo">
+        <label for="rs-repetir">Repite la contraseña</label>
+        <input id="rs-repetir" name="repetir" type="password" minlength="8" maxlength="100" required autocomplete="new-password">
+      </div>
+    </div>
+    <% if (error) { %><p class="error" role="alert"><%- icono('alerta', 16) %><span><%= error %></span></p><% } %>
+    <button class="btn">Guardar contraseña</button>
+  </form>
+</section>
+<%- include('partials/footer') %>

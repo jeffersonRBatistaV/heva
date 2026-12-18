@@ -1,0 +1,64 @@
+<%- include('partials/header', { titulo: grupoEval && grupoEval.nombre ? 'Evaluar a ' + grupoEval.nombre : 'Evaluar a ' + evaluado.nombre }) %>
+<% const porGrupo = grupoEval && grupoEval.modo === 'grupo'; const porIntegrante = grupoEval && grupoEval.modo === 'integrante'; %>
+<a href="/participantes" class="volver"><%- icono('flecha', 16) %>Volver a la lista</a>
+<div class="page-head" id="vivo" data-firma="<%= firma %>" <%= bloqueada ? '' : 'data-solo-avisar' %> data-evaluado="<%= evaluado.id %>" data-instrumento="<%= instrumento %>">
+  <div class="evaluando">
+    <span class="avatar" aria-hidden="true"><%= iniciales(porGrupo ? grupoEval.nombre : evaluado.nombre) %></span>
+    <div>
+      <p class="eyebrow"><%= bloqueada ? 'Tu evaluación, solo lectura' : existente ? 'Corrigiendo tu evaluación' : enRonda ? 'Expone ahora' : 'Su ronda ya se cerró: aún puedes enviar lo que falta' %></p>
+      <% if (porGrupo) { %>
+        <h1>Evalúas al <%= grupoEval.nombre %></h1>
+      <% } else if (porIntegrante) { %>
+        <h1><%= grupoEval.nombre ? grupoEval.nombre + ' · Integrante ' : 'Expositor ' %><%= grupoEval.pos %> de <%= grupoEval.total %>: <%= evaluado.nombre %></h1>
+      <% } else { %>
+        <h1><%= evaluado.nombre %></h1>
+      <% } %>
+    </div>
+  </div>
+</div>
+<% if (pestanas.length > 1) { %>
+<nav class="pestanas" aria-label="Instrumento">
+  <% pestanas.forEach(t => { %>
+    <a href="/evaluar/<%= evaluado.id %><%= t.tipo === 'defensa' ? '?instrumento=defensa' : '' %>" class="<%= t.actual ? 'on' : '' %>" <%= t.actual ? 'aria-current="page"' : '' %>><%= t.nombre %><%= t.hecho ? ' ✓' : '' %></a>
+  <% }) %>
+</nav>
+<% } %>
+<% if (porIntegrante) { %>
+<nav class="pasos-eval" aria-label="<%= grupoEval.nombre ? 'Integrantes del grupo' : 'Expositores de la ronda' %>">
+  <% grupoEval.pasos.forEach((p, i) => { %>
+    <% if (i) { %><span aria-hidden="true">·</span><% } %>
+    <a href="/evaluar/<%= p.id %><%= sufijo %>" class="<%= p.actual ? 'on' : '' %>" <%= p.actual ? 'aria-current="step"' : '' %>><%= p.nombre.split(' ')[0] %><%= p.hecho ? ' ✓' : '' %></a>
+  <% }) %>
+</nav>
+<% } %>
+<div style="display:grid; gap:6px; margin-top:-6px">
+  <% if (porGrupo) { %>
+    <p class="ink-2">Integrantes: <strong><%= grupoEval.nombres %></strong>. Tu calificación cuenta igual para cada integrante.</p>
+  <% } else if (bloqueada) { %>
+    <p class="ink-2"><% if (existente) { %>Así calificaste <%= instrumento === 'defensa' ? 'la defensa' : 'el trabajo' %> de <strong><%= evaluado.nombre %></strong>. El nivel marcado en cada criterio es el que elegiste.<% } else { %>No enviaste esta evaluación.<% } %></p>
+  <% } else { %>
+    <p class="ink-2">Elige en cada criterio el nivel que mejor describe <%= instrumento === 'defensa' ? 'la defensa' : 'el trabajo' %> de <strong><%= evaluado.nombre %></strong>, de <%= escala[0] %> (0) a <%= escala[4] %> (4). Hay que calificar todos.</p>
+  <% } %>
+  <% if (!bloqueada) { %><p class="atajos">Con teclado: pulsa <kbd>0</kbd> a <kbd>4</kbd> para calificar y pasar al siguiente criterio.</p><% } %>
+</div>
+
+<% if (cerrada) { %><div class="flash err" role="status"><%- icono('reloj', 16) %><span>La sesión está cerrada. Esta evaluación ya no se puede modificar.</span></div><% } %>
+<% if (bloqueada && !cerrada) { %><div class="flash err" role="status"><%- icono('reloj', 16) %><span><%= existente ? 'La ronda de ' + evaluado.nombre + ' ya se cerró. Esta evaluación ya no se puede modificar.' : 'La ronda de ' + evaluado.nombre + ' ya se cerró y no queda tiempo para enviarla.' %></span></div><% } %>
+<div class="flash err" role="alert" id="aviso-ronda" hidden><%- icono('alerta', 16) %><span>La ronda de <%= evaluado.nombre %> se cerró y terminó el tiempo para evaluarla. Esta evaluación ya no se puede enviar. <a href="/participantes">Volver a la lista</a></span></div>
+<form method="post" action="/evaluar/<%= evaluado.id %>" id="form-eval" style="display:grid; gap:16px">
+  <input type="hidden" name="instrumento" value="<%= instrumento %>">
+  <fieldset <%= bloqueada ? 'disabled' : '' %> style="border:0; padding:0; margin:0; min-width:0">
+  <%- include('partials/criterios', { criterios, selecciones }) %>
+  <% if (criterios.length && (!bloqueada || comentario)) { %>
+  <div class="panel panel-pad campo observaciones">
+    <label for="comentario">Observaciones para <%= porGrupo ? grupoEval.nombre : evaluado.nombre.split(' ')[0] %> <span class="muted" style="font-weight:400">(opcional)</span></label>
+    <textarea id="comentario" name="comentario" maxlength="600" rows="3" placeholder="Qué hizo bien y qué podría mejorar"><%= comentario %></textarea>
+    <span class="ayuda">Lo verá en su resultado sin tu nombre. Tu profesor sí ve quién lo escribió. Máximo 600 caracteres.</span>
+  </div>
+  <% } %>
+  </fieldset>
+  <% if (!criterios.length) { %><div class="panel vacio"><strong>La rúbrica de esta sesión no tiene criterios</strong><span>Avísale al administrador.</span></div><% } %>
+  <%- include('partials/barra-eval', { bloqueada, textoBoton: existente ? 'Guardar cambios' : 'Enviar evaluación', sinCriterios: !criterios.length }) %>
+</form>
+<script nonce="<%= nonce %>">window.UMBRAL = <%= usuario.umbral %>;</script>
+<%- include('partials/footer') %>

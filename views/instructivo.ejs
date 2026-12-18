@@ -1,0 +1,57 @@
+<%- include('partials/header', { titulo: 'Instructivo' }) %>
+<div class="instructivo">
+  <div class="page-head">
+    <div>
+      <h1>Instructivo</h1>
+      <p class="lead">Cómo usar la plataforma, para estudiantes y para profesores.</p>
+    </div>
+  </div>
+  <nav class="indice" aria-label="Secciones del instructivo">
+    <a class="btn sec chico" href="#estudiantes">Estudiantes</a>
+    <a class="btn sec chico" href="#profesores">Profesores</a>
+    <a class="btn sec chico" href="#reglas">Reglas</a>
+  </nav>
+
+  <section class="panel panel-pad" id="estudiantes">
+    <h2>Estudiantes</h2>
+    <ol>
+      <li><strong>Crea tu cuenta.</strong> En la pantalla de inicio pulsa "Crear una" y escribe tu nombre, tu correo y una contraseña (al menos 8 caracteres) dos veces. Te llegará un correo con un enlace: ábrelo para confirmar la cuenta. La misma cuenta sirve para todas tus sesiones, y también para crear las tuyas como profesor. Si olvidas la contraseña, pulsa "¿Olvidaste tu contraseña?" y te llegará un enlace para crear otra.</li>
+      <li><strong>Únete a la sesión</strong> con el enlace o el código que te dio tu profesor (en "Mis sesiones", "Unirme a una sesión"). Si tu profesor te agregó a su lista, escribe la misma matrícula para quedar en tu lugar. Si estás en varias sesiones, eliges en cuál trabajar desde "Mis sesiones" o desde tu menú.</li>
+      <li><strong>Espera la ronda.</strong> La evaluación es por turnos: tu profesor abre la ronda de quien expone y solo a esa persona —o a ese grupo— puedes evaluar mientras siga abierta. Sin ronda abierta verás "Esperando la siguiente ronda"; la página se actualiza sola, no hace falta recargar.</li>
+      <li><strong>Si la sesión es grupal, mira tu grupo.</strong> Arriba ves a qué grupo perteneces. Si los grupos los forman los estudiantes y la ventana está abierta, puedes pulsar "Crear un grupo", "Unirme" a uno con cupo o "Salir del grupo". Con la ventana cerrada solo ves tu grupo, o el aviso de que tu profesor te asignará uno. Después de exponer ya no puedes cambiarte, y a un grupo que ya expuso no entra nadie más.</li>
+      <li><strong>Evalúa a quien expone.</strong> En cada criterio de la rúbrica elige un nivel, de <%= escala[0] %> (0) a <%= escala[4] %> (4); cada nivel trae su descripción para guiarte. Hay que calificar todos los criterios. Con el teclado puedes pulsar 0 a 4. Si la ronda se cierra antes de que envíes, tienes <%= config.margenMinutos %> minutos más para hacerlo, siempre que tuvieras la página abierta durante su ronda; te aparecerá un aviso con cuenta regresiva. Cerrada la ronda, lo que ya enviaste no se puede cambiar. En un grupo, no evalúas a tu propio grupo. Si la nota es una para todo el grupo, tu calificación cuenta igual para cada integrante. Si exponen varias personas en la misma ronda, las evalúas una por una pasando de una a otra, y quienes exponen no evalúan en esa ronda.</li>
+      <li><strong>Evalúa también la Defensa, si tu sesión la tiene.</strong> Cada compañero recibe dos evaluaciones separadas: Trabajo (lo escrito) y Defensa (la exposición). Cambia de una a otra con las pestañas y envía las dos. Si tu profesor abre la evaluación tardía, podrás enviar lo que te falte mientras la sesión esté abierta.</li>
+      <li><strong>Haz tu autoevaluación</strong> después de exponer, si tu sesión la tiene. Se envía una sola vez, no se puede cambiar y puedes enviarla aunque la sesión ya esté cerrada.</li>
+      <li><strong>Deja observaciones si quieres.</strong> Son opcionales. Tu compañero las verá en su resultado sin tu nombre; tu profesor sí ve quién las escribió.</li>
+      <li><strong>Consulta tu resultado</strong> en "Mi resultado". Se habilita cuando evalúas al menos al <%= config.porcentajeParaVer %> % de los compañeros que expusieron mientras tenías la página abierta, y estuviste conectado en más de la mitad de las rondas. Si faltaste con justificación, tu profesor puede habilitarlo. Si hay Defensa, un compañero cuenta como evaluado cuando envías las dos; si hay autoevaluación y ya expusiste, también debes enviarla. Las notas de Trabajo, Defensa y Autoevaluación se muestran por separado, sin promediarlas entre sí.</li>
+    </ol>
+  </section>
+
+  <section class="panel panel-pad" id="profesores">
+    <h2>Profesores</h2>
+    <ol>
+      <li><strong>Crea tu cuenta y entra.</strong> Con tu nombre, tu correo y una contraseña; confirma el correo con el enlace que te llega. No hace falta que nadie te apruebe. Desde "Mis sesiones" pulsa "Ir al panel del profesor". Tus sesiones, estudiantes, rúbricas y resultados son solo tuyos. Puedes tener hasta <%= config.topeSesiones || "las" %> sesiones abiertas a la vez<%= config.topeEstudiantes ? " y " + config.topeEstudiantes + " estudiantes por sesión" : "" %>.</li>
+      <li><strong>Crea una sesión</strong> con nombre y fecha. Elige si las exposiciones son individuales o grupales. Si son grupales, indica quién forma los grupos (tú o los estudiantes), cómo se califica (una nota para todo el grupo, igual para cada integrante, o una nota distinta por integrante) y el máximo de integrantes, de 2 a 10. Cada sesión tiene su propia lista, su rúbrica (la general o una propia) y su mínimo para aprobar.</li>
+      <li><strong>Suma a tus estudiantes.</strong> Lo más simple: comparte el enlace o el código y cada uno se une con su cuenta. También puedes invitarlos por correo (pestaña Compartir enlace) o cargar la lista desde Excel o CSV con las columnas "Nombre completo" y "Matrícula" (hay una plantilla); quien se una escribiendo esa matrícula ocupa su lugar en la lista.</li>
+      <li><strong>Revisa la rúbrica y el mínimo para aprobar.</strong> Por defecto es una plantilla para proyectos y trabajos finales: 8 criterios con su peso, niveles de 0 a 4 y la descripción de cada nivel. Puedes editarla; con <%= escala[4] %> en todos los criterios activos se deben obtener 100 puntos. Se aprueba con el mínimo de la sesión o más (80 por defecto).</li>
+      <li><strong>Elige los instrumentos.</strong> Además del Trabajo, cada sesión puede tener Defensa y Autoevaluación, con la rúbrica general, una propia o "Ninguna". El estado de aprobación se calcula con el Trabajo. En Ajustes puedes abrir la evaluación tardía.</li>
+      <li><strong>Comparte el enlace de la sesión</strong> con tus estudiantes. Si se filtra, genera uno nuevo y el anterior deja de funcionar.</li>
+      <li><strong>Forma los grupos</strong> en la pestaña Grupos, si la sesión es grupal. "Nuevo grupo" arma el siguiente Grupo N con los estudiantes que marques, sin pasar del máximo. Puedes quitar, agregar, renombrar o disolver. La ventana de formación empieza abierta y se cierra al abrir la primera ronda; puedes reabrirla. Con la ventana cerrada, solo tú mueves integrantes. Cuando un grupo expone queda fijo: ni tú puedes sacar o agregar a nadie, para que las notas no se mezclen. Si alguien falta ese día, quítalo del grupo antes de abrir la ronda. Cada estudiante ve su grupo.</li>
+      <li><strong>Dirige las rondas</strong> desde el panel de arriba. Busca y elige a quien expone —un grupo, o "Sin grupo: Nombre" si alguien quedó fuera— y pulsa "Abrir ronda". En una sesión individual puedes marcar a cuantas personas quieras: exponen juntas y cada compañero las evalúa una por una, con una calificación distinta para cada una, igual que en un grupo pero sin armarlo antes. Ves en vivo quién ya evaluó y quién falta, sin recargar. "Cerrar y abrir siguiente" cierra esta ronda y abre la que elijas. Puedes elegir de nuevo a quien ya expuso: sus compañeros corrigen, si quieren, la evaluación que ya hicieron.</li>
+      <li><strong>Sigue los resultados</strong> en el dashboard, en Participantes y en Evaluaciones, donde también ves las observaciones. Exporta todo a Excel con el resumen, los resultados y cada evaluación por criterio.</li>
+      <li><strong>Cierra la sesión</strong> cuando terminen. Los estudiantes podrán consultar su resultado, pero ya no evaluar.</li>
+    </ol>
+  </section>
+
+  <section class="panel panel-pad" id="reglas">
+    <h2>Reglas</h2>
+    <ul>
+      <li>Nadie puede evaluarse a sí mismo, ni a su propio grupo.</li>
+      <li>Con una calificación para todo el grupo, la misma nota queda guardada para cada integrante. Con una por integrante, cada quien recibe la suya.</li>
+      <li>Cada estudiante califica una sola vez a cada compañero. Puede corregir su evaluación mientras la ronda de ese compañero siga abierta; después queda en solo lectura. La autoevaluación no se corrige.</li>
+      <li>Solo se evalúa a compañeros de la misma sesión.</li>
+      <li>El estado de cada estudiante es Pendiente hasta tener al menos <%= config.minEvaluaciones %> evaluación<%= config.minEvaluaciones === 1 ? '' : 'es' %>.</li>
+    </ul>
+  </section>
+</div>
+<%- include('partials/footer') %>

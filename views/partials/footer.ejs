@@ -1,0 +1,59 @@
+<% const esPanelPie = esAdmin && !usuario && ruta.startsWith('/admin'); %>
+<% const sinPie = typeof sinBarra !== 'undefined' && sinBarra; %>
+</main>
+<% if (esPanelPie) { %>
+  </div>
+</div>
+<% } else if (!sinPie) { %>
+<footer class="pie">
+  <div class="wrap">
+    <span><%= config.nombre %> · heteroevaluación entre pares</span>
+    <a href="/terminos">Términos y privacidad</a>
+  </div>
+</footer>
+<% } %>
+<dialog id="dlg-confirmar" class="dialogo" aria-labelledby="d-titulo">
+  <form method="dialog" class="dialogo-in">
+    <div class="dialogo-icono" aria-hidden="true"><%- icono('alerta', 22) %></div>
+    <div class="dialogo-txt">
+      <h2 id="d-titulo" data-d-titulo>Confirmar</h2>
+      <p data-d-detalle></p>
+    </div>
+    <div class="campo" data-d-escribir hidden>
+      <label for="d-entrada">Para confirmar, escribe <strong class="objetivo" data-d-objetivo></strong></label>
+      <input id="d-entrada" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="acciones dialogo-acciones">
+      <button type="button" class="btn sec" data-d-cancelar>Cancelar</button>
+      <button type="button" class="btn peligro" data-d-ok>Eliminar</button>
+    </div>
+  </form>
+</dialog>
+<% const verNovedades = typeof novedadesPendientes !== 'undefined' && novedadesPendientes; %>
+<% if (verNovedades) { %>
+<dialog id="dlg-novedades" class="dialogo dialogo-novedades" aria-labelledby="n-titulo">
+  <form method="dialog" class="dialogo-in">
+    <div class="dialogo-icono novedades" aria-hidden="true"><%- icono('chispa', 22) %></div>
+    <div class="dialogo-txt">
+      <h2 id="n-titulo"><%= novedades.length > 1 ? 'Novedades desde tu última visita' : 'Novedades de esta actualización' %></h2>
+      <% novedades.forEach(n => { %>
+        <% if (novedades.length > 1) { %><h3 class="n-fecha"><%= n.fecha %></h3><% } %>
+        <ul class="n-lista">
+          <% n.items.forEach(t => { %><li><%= t %></li><% }) %>
+        </ul>
+      <% }) %>
+    </div>
+    <div class="acciones dialogo-acciones">
+      <button type="submit" class="btn">Entendido</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+<script nonce="<%= nonce %>">window.NOVEDADES_PENDIENTES = <%= verNovedades ? 'true' : 'false' %>;</script>
+<script nonce="<%= nonce %>">window.TUTORIAL_PENDIENTE = <%= tutorialPendiente ? 'true' : 'false' %>;</script>
+<script src="/tour.js?v=<%= assetVer %>"></script>
+<script src="/app.js?v=<%= assetVer %>"></script>
+</body>
+</html>

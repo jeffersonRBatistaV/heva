@@ -1,0 +1,107 @@
+<%- include('../partials/header', { titulo: 'Sesiones' }) %>
+<%- include('_nav', { tituloPagina: 'Sesiones' }) %>
+
+<p class="ink-2" style="max-width:70ch">Una sesión es un ciclo de evaluación con su nombre y su fecha. Cada estudiante evalúa a los demás integrantes de la sesión que elige al entrar. Al entrar ve todas las sesiones en que lo agregaste, abiertas o cerradas; si llega por el enlace de una sesión suya, puede pasar directo a ella.</p>
+
+<% if (!sesiones.length) { %>
+  <div class="panel vacio"><strong>Aún no hay sesiones</strong><span>Crea la primera con el formulario de abajo.</span></div>
+<% } else { %>
+  <div class="tarjetas">
+    <% sesiones.forEach(s => { %>
+      <div class="panel sesion-card">
+        <div class="acciones" style="justify-content:space-between">
+          <span class="chip-info <%= s.abierta ? 'abierta' : 'cerrada' %>"><%- icono(s.abierta ? 'check' : 'reloj', 12) %><%= s.abierta ? 'Abierta' : 'Cerrada' %></span>
+          <span class="chip-info ronda-<%= s.resumenRonda.estado %>"><%- icono(s.resumenRonda.estado === 'abierta' ? 'check' : s.resumenRonda.estado === 'cerrada' ? 'reloj' : 'x', 12) %><%= s.resumenRonda.texto %></span>
+          <span class="mono muted small"><%= fecha(s.fecha) %></span>
+        </div>
+        <div>
+          <h3 style="font-size:1.15rem"><a class="enlace-card" href="/admin/sesion/<%= s.id %>"><%= s.nombre %></a></h3>
+          <span class="muted small"><%= s.rubrica_general ? 'Usa la rúbrica general' : 'Rúbrica propia' %></span>
+        </div>
+        <div class="cifras">
+          <span><b><%= s.n_participantes %></b><%= s.n_participantes === 1 ? 'participante' : 'participantes' %></span>
+          <span><b><%= s.n_evaluaciones %></b><%= s.n_evaluaciones === 1 ? 'evaluación' : 'evaluaciones' %></span>
+        </div>
+        <div class="acciones card-acciones">
+          <div class="acciones">
+            <a class="btn sec chico" href="/admin/sesion/<%= s.id %>">Ver sesión</a>
+            <button type="button" class="btn sec chico" data-copiar-texto="<%= origen %>/s/<%= s.codigo %>">Copiar enlace</button>
+          </div>
+          <form method="post" action="/admin/sesion/<%= s.id %>/borrar">
+            <input type="hidden" name="volver" value="lista">
+            <button class="link peligro" data-confirmar="¿Eliminar la sesión <%= s.nombre %>?" data-detalle="Se borrarán <%= s.n_participantes %> participantes y <%= s.n_envios %> envíos<%= s.rubrica_general ? '' : ', y su rúbrica propia' %>. No se puede deshacer." data-escribir="<%= s.nombre %>" data-accion="Eliminar sesión">Eliminar</button>
+          </form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+
+<section class="panel panel-pad" style="display:grid; gap:16px" id="nueva">
+  <div><h2>Nueva sesión</h2><p class="muted small">Ponle un nombre y una fecha; puedes cambiarlos después.</p></div>
+  <% if (error) { %><div class="flash err" role="alert"><%- icono('alerta', 16) %><span><%= error %></span></div><% } %>
+  <form method="post" action="/admin/sesiones" style="display:grid; gap:16px">
+    <div class="form-linea dos">
+      <div class="campo"><label for="s-nombre">Nombre</label><input id="s-nombre" name="nombre" maxlength="120" required placeholder="Proyecto final · Sección 01"></div>
+      <div class="campo"><label for="s-fecha">Fecha</label><input id="s-fecha" name="fecha" type="date" value="<%= hoy %>" required></div>
+    </div>
+    <div class="campo">
+      <span style="font-weight:600; font-size:.88rem">Rúbrica del Trabajo</span>
+      <div class="opcion-rubrica">
+        <label><input type="radio" name="rubrica" value="general" checked><span><strong>Rúbrica general</strong><small>La misma rúbrica para todas las sesiones que la usen.</small></span></label>
+        <label><input type="radio" name="rubrica" value="propia"><span><strong>Rúbrica propia</strong><small>Una copia de la general que puedes editar solo para esta sesión.</small></span></label>
+      </div>
+    </div>
+    <% const previo = typeof form !== 'undefined' && form ? form : {}; %>
+    <div class="form-linea dos">
+      <% [['rubrica_defensa', 'Rúbrica de la Defensa'], ['rubrica_autoeval', 'Rúbrica de la Autoevaluación']].forEach(([campo, titulo]) => { %>
+        <div class="campo">
+          <label for="s-<%= campo %>"><%= titulo %></label>
+          <select id="s-<%= campo %>" name="<%= campo %>">
+            <option value="general">General</option>
+            <option value="propia" <%= previo[campo] === 'propia' ? 'selected' : '' %>>Propia (copia de la general)</option>
+            <option value="ninguna" <%= previo[campo] === 'ninguna' ? 'selected' : '' %>>Ninguna</option>
+          </select>
+        </div>
+      <% }) %>
+    </div>
+    <fieldset class="campo">
+      <legend>Tipo de exposición</legend>
+      <div class="opcion-rubrica">
+        <label><input type="radio" name="modalidad" value="individual" <%= previo.modalidad === 'grupal' ? '' : 'checked' %>><span><strong>Individual</strong><small>Cada estudiante expone y se evalúa por su cuenta.</small></span></label>
+        <label><input type="radio" name="modalidad" value="grupal" <%= previo.modalidad === 'grupal' ? 'checked' : '' %>><span><strong>Grupal</strong><small>Exponen por grupos. Cada estudiante ve a qué grupo pertenece.</small></span></label>
+      </div>
+    </fieldset>
+    <div class="opciones-grupo" data-opciones-grupo <%= previo.modalidad === 'grupal' ? '' : 'hidden' %>>
+      <fieldset class="campo">
+        <legend>¿Quién forma los grupos?</legend>
+        <div class="opcion-rubrica">
+          <label><input type="radio" name="formacion" value="profesor" <%= previo.formacion === 'estudiantes' ? '' : 'checked' %>><span><strong>El profesor</strong><small>Tú armas los grupos.</small></span></label>
+          <label><input type="radio" name="formacion" value="estudiantes" <%= previo.formacion === 'estudiantes' ? 'checked' : '' %>><span><strong>Los estudiantes</strong><small>Ellos se agrupan mientras la ventana esté abierta.</small></span></label>
+        </div>
+      </fieldset>
+      <fieldset class="campo">
+        <legend>¿Cómo se califica al grupo?</legend>
+        <div class="opcion-rubrica">
+          <label><input type="radio" name="calificacion_grupo" value="grupo" <%= previo.calificacion_grupo === 'integrante' ? '' : 'checked' %>><span><strong>Una calificación para todo el grupo</strong><small>Una rúbrica y esa nota cuenta igual para todos los integrantes.</small></span></label>
+          <label><input type="radio" name="calificacion_grupo" value="integrante" <%= previo.calificacion_grupo === 'integrante' ? 'checked' : '' %>><span><strong>Una calificación para cada integrante</strong><small>Una rúbrica por integrante, uno tras otro.</small></span></label>
+        </div>
+      </fieldset>
+      <div class="campo">
+        <label for="s-max">Máximo de integrantes por grupo</label>
+        <input id="s-max" name="max_grupo" type="number" min="2" max="10" step="1" value="<%= previo.max_grupo || 3 %>" required>
+        <span class="ayuda">De 2 a 10. Por defecto, 3.</span>
+      </div>
+    </div>
+    <div class="campo">
+      <label for="s-umbral">Mínimo para aprobar</label>
+      <div class="umbral-campo">
+        <span>Aprueba con</span>
+        <input id="s-umbral" name="umbral" type="number" min="1" max="100" step="0.5" value="80" required>
+        <span>puntos o más, de 100</span>
+      </div>
+    </div>
+    <div><button class="btn"><%- icono('mas', 16) %>Crear sesión</button></div>
+  </form>
+</section>
+<%- include('../partials/footer') %>

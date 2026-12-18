@@ -1,0 +1,250 @@
+<%- include('partials/header', { titulo: 'Evaluar' }) %>
+<%
+  // La evaluación es por turnos. En grupal no cuentan los compañeros de tu propio grupo.
+  const rondaPorId = Object.fromEntries(rondas.map(x => [x.id, x]));
+  const hechas = avance.hechas;
+  const totalCuenta = avance.total;
+  const pct = totalCuenta ? Math.round(hechas / totalCuenta * 100) : 0;
+  const primerNombre = usuario.nombre.split(' ')[0];
+  const idsRonda = new Set((ronda && ronda.miembros || []).map(m => m.id));
+  const ordenada = [
+    ...lista.filter(p => idsRonda.has(p.id)),
+    ...lista.filter(p => !idsRonda.has(p.id) && !p.expuso_en),
+    ...lista.filter(p => !idsRonda.has(p.id) && p.expuso_en),
+  ];
+  const otrosGrupo = miGrupo ? miGrupo.miembros.filter(m => m.id !== usuario.id).map(m => m.nombre) : [];
+  const textoOtros = otrosGrupo.length === 0 ? ''
+    : otrosGrupo.length === 1 ? otrosGrupo[0]
+    : otrosGrupo.length === 2 ? otrosGrupo[0] + ' y ' + otrosGrupo[1]
+    : otrosGrupo.slice(0, -1).join(', ') + ' y ' + otrosGrupo[otrosGrupo.length - 1];
+  function bloquesDe(personas) {
+    if (!grupal) return [{ nombre: '', personas }];
+    const map = new Map();
+    for (const p of personas) {
+      const k = p.grupo || '';
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(p);
+    }
+    const nombres = [...map.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    const out = nombres.map(nombre => ({ nombre, personas: map.get(nombre) }));
+    if (map.has('')) out.push({ nombre: 'Sin grupo', personas: map.get('') });
+    return out;
+  }
+%>
+<div class="page-head" id="vivo" data-firma="<%= firma %>">
+  <div>
+    <p class="eyebrow"><%= usuario.sesion_nombre %>, <%= fecha(usuario.sesion_fecha) %></p>
+    <h1>Hola, <%= primerNombre %></h1>
+    <p class="lead"><%= usuario.abierta
+      ? (grupal
+        ? 'Eres jurado de los otros grupos. Tu profesor abre la evaluación de cada grupo cuando expone; califica durante esa ronda.'
+        : 'Eres jurado de tus compañeros. Tu profesor abre la evaluación de cada uno cuando expone; califica ' + (pares.length > 1 ? 'su trabajo y su defensa' : 'su trabajo') + ' durante esa ronda.')
+      : 'La sesión está cerrada. Puedes revisar tus evaluaciones, pero ya no cambiarlas.' %></p>
+    <p class="muted small"><span class="chip-info ronda-<%= resumenRonda.estado %>"><%- icono(resumenRonda.estado === 'abierta' ? 'check' : resumenRonda.estado === 'cerrada' ? 'reloj' : 'x', 12) %><%= resumenRonda.texto %></span></p>
+  </div>
+</div>
+
+<% if (grupal) { %>
+<section class="panel panel-pad mi-grupo" aria-label="Tu grupo">
+  <% if (miGrupo) { %>
+    <h2>Tu grupo: <%= miGrupo.nombre %><%= textoOtros ? ', con ' + textoOtros : '' %></h2>
+    <p class="muted"><%= otrosGrupo.length ? 'Son ' + miGrupo.miembros.length + ' integrantes.' : 'Eres el único integrante.' %><% if (usuario.expuso_en) { %> Ya expusiste con este grupo, así que no puedes cambiarte.<% } else if (!puedeFormar) { %> La formación de grupos está cerrada.<% } %></p>
+    <% if (puedeFormar && !usuario.expuso_en) { %>
+      <form method="post" action="/grupo/salir"><button class="btn sec">Salir del grupo</button></form>
+    <% } %>
+  <% } else if (usuario.expuso_en) { %>
+    <h2>No tienes grupo</h2>
+    <p>Ya expusiste por tu cuenta, así que no puedes entrar a un grupo.</p>
+  <% } else if (puedeFormar) { %>
+    <h2>Elige un grupo</h2>
+    <p class="muted">Puedes unirte a uno con cupo o crear el siguiente. Máximo <%= usuario.max_grupo %> integrantes.</p>
+    <% if (grupos.length) { %>
+      <ul class="lista-grupos">
+        <% grupos.forEach(g => { %>
+          <li>
+            <div>
+              <strong><%= g.nombre %></strong>
+              <span><%= g.miembros.map(m => m.nombre).join(', ') %> · <%= g.miembros.length %> de <%= usuario.max_grupo %><%= g.expuso ? ' · ya expuso' : '' %></span>
+            </div>
+            <% if (!g.expuso) { %>
+            <form method="post" action="/grupo/unirme">
+              <input type="hidden" name="grupo" value="<%= g.nombre %>">
+              <button class="btn sec chico" <%= g.lleno ? 'disabled' : '' %>>Unirme</button>
+            </form>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p>Todavía no hay grupos.</p>
+    <% } %>
+    <form method="post" action="/grupo/crear"><button class="btn">Crear un grupo</button></form>
+  <% } else { %>
+    <h2>Aún no tienes grupo</h2>
+    <p>Tu profesor te asignará uno.</p>
+  <% } %>
+</section>
+<% } %>
+
+<% if (autoeval) { %>
+<section class="siguiente <%= autoeval.hecha ? 'listo' : '' %>" aria-label="Autoevaluación">
+  <div>
+    <h2><%= autoeval.hecha ? 'Ya enviaste tu autoevaluación' : 'Falta tu autoevaluación' %></h2>
+    <p><%= autoeval.hecha ? 'Puedes revisarla, pero no cambiarla.' : 'Ya expusiste: califica tu propio trabajo y tu defensa. Se envía una sola vez.' %></p>
+  </div>
+  <a class="btn <%= autoeval.hecha ? 'sec' : 'grande' %>" href="/autoevaluacion"><%= autoeval.hecha ? 'Ver' : 'Autoevaluarme' %></a>
+</section>
+<% } %>
+
+<% if (!lista.length && !grupal) { %>
+  <div class="panel vacio">
+    <strong>Todavía no hay compañeros en la lista</strong>
+    <span>Tu profesor aún no ha cargado al resto de la sesión. Vuelve a entrar más tarde.</span>
+  </div>
+<% } else { %>
+  <% if (usuario.abierta) {
+       const objetivos = ronda ? lista.filter(p => idsRonda.has(p.id)) : [];
+       const pendientes = objetivos.filter(p => !p.completo);
+       const ruta = (p) => '/evaluar/' + p.id + (p.falta[0] === 'defensa' ? '?instrumento=defensa' : '');
+       const dados = (p) => pares.length > 1 ? p.notas.filter(n => n.nota != null).map(n => n.nombre + ' ' + n.nota).join(' · ') : p.mi_puntaje;
+       const modoGrupo = grupal && ronda && ronda.grupo && usuario.calificacion_grupo !== 'integrante';
+       // Una ronda improvisada (varios expositores en una sesión individual) se evalúa como un grupo "por integrante"
+       const modoIntegrante = (grupal && ronda && ronda.grupo && usuario.calificacion_grupo === 'integrante') || (ronda && ronda.multiple);
+  %>
+    <% if (ronda && ronda.yo) { %>
+      <section class="siguiente espera" aria-label="Ronda actual">
+        <div>
+          <h2><%= ronda.grupo ? 'Tu grupo está exponiendo' : 'Estás exponiendo' %></h2>
+          <p><%= ronda.grupo ? 'Tus compañeros están evaluando a ' + ronda.grupo + '. No evalúas a tu propio grupo.' : ronda.multiple ? 'Tus compañeros están evaluando a todos los que exponen en esta ronda. No evalúas en ella. Esta página se actualiza sola cuando tu profesor cierre la ronda.' : 'Tus compañeros te están evaluando ahora. Esta página se actualiza sola cuando tu profesor cierre la ronda.' %></p>
+        </div>
+      </section>
+    <% } else if (modoGrupo && pendientes.length) { %>
+      <section class="siguiente" aria-label="Ronda actual">
+        <div>
+          <p class="vivo-txt"><span class="punto-vivo" aria-hidden="true"></span>Ronda abierta</p>
+          <h2>Ahora expone <%= ronda.grupo %>: <%= ronda.nombres %></h2>
+          <p>Califica <%= pares.length > 1 ? 'el trabajo y la defensa' : 'el trabajo' %> del grupo antes de que tu profesor cierre la ronda. Tu nota cuenta igual para cada integrante.</p>
+        </div>
+        <a class="btn grande" href="<%= ruta(pendientes[0]) %>">Evaluar</a>
+      </section>
+    <% } else if (modoGrupo && objetivos.length) { %>
+      <section class="siguiente listo" aria-label="Ronda actual">
+        <div>
+          <h2>Ya evaluaste a <%= ronda.grupo %></h2>
+          <p><%= pares.length > 1 ? 'Enviaste: ' + dados(objetivos[0]) + ' (de 100).' : 'Les diste ' + objetivos[0].mi_puntaje + ' de 100.' %> Puedes corregirla mientras la ronda siga abierta.</p>
+        </div>
+        <a class="btn grande" href="/evaluar/<%= objetivos[0].id %>">Corregir</a>
+      </section>
+    <% } else if (modoIntegrante && pendientes.length) { %>
+      <section class="siguiente" aria-label="Ronda actual">
+        <div>
+          <p class="vivo-txt"><span class="punto-vivo" aria-hidden="true"></span>Ronda abierta</p>
+          <h2><%= ronda.grupo ? 'Ahora expone ' + ronda.grupo + ': ' + ronda.nombres : 'Ahora exponen ' + ronda.nombres %></h2>
+          <p>Califica a cada <%= ronda.grupo ? 'integrante' : 'expositor' %>, uno por uno. Llevas <%= objetivos.length - pendientes.length %> de <%= objetivos.length %>.</p>
+        </div>
+        <a class="btn grande" href="<%= ruta(pendientes[0]) %>">Evaluar a <%= pendientes[0].nombre.split(' ')[0] %></a>
+      </section>
+    <% } else if (modoIntegrante && objetivos.length) { %>
+      <section class="siguiente listo" aria-label="Ronda actual">
+        <div>
+          <h2><%= ronda.grupo ? 'Evaluaste a los ' + objetivos.length + ' integrantes del ' + ronda.grupo : 'Evaluaste a los ' + objetivos.length + ' expositores de esta ronda' %></h2>
+          <p>Puedes corregir a cualquiera mientras la ronda siga abierta.</p>
+        </div>
+        <a class="btn grande" href="/evaluar/<%= objetivos[0].id %>">Corregir</a>
+      </section>
+    <% } else if (pendientes.length) { %>
+      <section class="siguiente" aria-label="Ronda actual">
+        <div>
+          <p class="vivo-txt"><span class="punto-vivo" aria-hidden="true"></span>Ronda abierta</p>
+          <h2>Ahora expone <%= objetivos[0].nombre %></h2>
+          <p>Califica su <%= pares.length > 1 ? 'trabajo y su defensa' : 'trabajo' %> antes de que tu profesor cierre la ronda.</p>
+        </div>
+        <a class="btn grande" href="<%= ruta(objetivos[0]) %>">Evaluar a <%= objetivos[0].nombre.split(' ')[0] %></a>
+      </section>
+    <% } else if (objetivos.length) { %>
+      <section class="siguiente listo" aria-label="Ronda actual">
+        <div>
+          <h2>Ya evaluaste a <%= objetivos[0].nombre %></h2>
+          <p><%= pares.length > 1 ? 'Enviaste: ' + dados(objetivos[0]) + ' (de 100).' : 'Le diste ' + objetivos[0].mi_puntaje + ' de 100.' %> Puedes corregirla mientras su ronda siga abierta. La siguiente aparecerá aquí sola.</p>
+        </div>
+        <a class="btn grande" href="/evaluar/<%= objetivos[0].id %>">Corregir</a>
+      </section>
+    <% } else { %>
+      <section class="siguiente espera" aria-label="Ronda actual">
+        <div>
+          <h2>Esperando la siguiente ronda</h2>
+          <p>Cuando tu profesor abra la evaluación de quien expone, aparecerá aquí. No hace falta recargar la página.</p>
+        </div>
+      </section>
+    <% } %>
+  <% } %>
+
+  <% if (lista.length) { %>
+  <section class="panel panel-pad progreso-eval" aria-label="Tu avance">
+    <div><span class="muted">Evaluaste a</span> <strong><%= hechas %> de <%= totalCuenta %></strong> <span class="muted"><%= totalCuenta === 1 ? 'compañero que ya expuso' : 'compañeros que ya expusieron' %></span></div>
+    <div class="minibar" role="img" aria-label="<%= pct %>% completado"><span style="width: <%= pct %>%"></span></div>
+    <span class="muted num"><%= pct %> %</span>
+    <p class="aviso-ver small">
+      <% if (avance.habilitado) { %><%- icono('check', 15) %>Ya puedes ver <a href="/mi-resultado">tu resultado</a>.
+      <% } else if (avance.motivo === 'poca-presencia') { %><%- icono('reloj', 15) %>Estuviste conectado en <strong><%= avance.presentes %> de <%= avance.total %></strong> <%= grupal ? 'compañeros que expusieron' : 'rondas' %>. Para ver tu resultado debes estar en más de la mitad.
+      <% } else if (avance.motivo === 'falta-autoeval') { %><%- icono('reloj', 15) %>Para ver tu resultado falta que envíes tu <a href="/autoevaluacion">autoevaluación</a>.
+      <% } else if (avance.motivo === 'falta-defensa') { %><%- icono('reloj', 15) %>Tu resultado se desbloquea al evaluar también la Defensa: te falta<%= avance.faltan === 1 ? '' : 'n' %> <strong><%= avance.faltan %></strong>.
+      <% } else { %><%- icono('reloj', 15) %>Tu resultado se desbloquea al evaluar al <%= config.porcentajeParaVer %> % de los compañeros que expusieron mientras estabas conectado<%= grupal && usuario.grupo ? ' y que no son de tu grupo' : '' %>: te falta<%= avance.faltan === 1 ? '' : 'n' %> <strong><%= avance.faltan %></strong>.<% } %>
+    </p>
+  </section>
+
+  <section class="seccion-lista">
+    <div class="lista-titulo" style="margin-bottom:12px">
+      <h2>Compañeros de la sesión</h2>
+      <% if (lista.length > 6) { %>
+        <label class="buscar"><span class="sr-only">Buscar compañero</span><%- icono('buscar', 16) %><input type="search" id="buscar" placeholder="Buscar por nombre" data-filtro=".grid-personas > li"></label>
+      <% } %>
+    </div>
+    <% bloquesDe(ordenada).forEach(bloque => { %>
+      <% if (bloque.nombre) { %><h3 class="titulo-grupo"><%= bloque.nombre %></h3><% } %>
+      <ul class="grid-personas">
+        <% bloque.personas.forEach(p => {
+             const hecho = p.completo;
+             const enRonda = idsRonda.has(p.id) && usuario.abierta && !(ronda && ronda.yo);
+             const esPropio = grupal && usuario.grupo && p.grupo === usuario.grupo;
+             const ocultarBoton = enRonda && grupal && ronda && ronda.grupo && usuario.calificacion_grupo !== 'integrante';
+             const margen = rondaPorId[p.id] && rondaPorId[p.id].margen_seg && rondaPorId[p.id].presente;
+             const dado = pares.length > 1
+               ? p.notas.map(n => n.nombre + ' ' + (n.nota == null ? 'pendiente' : n.nota)).join(' · ')
+               : 'le diste ' + p.mi_puntaje + ' de 100';
+             let estadoTxt, boton = null, destino = '/evaluar/' + p.id + (p.falta[0] === 'defensa' ? '?instrumento=defensa' : '');
+             if (esPropio && !p.empezado) {
+               estadoTxt = 'De tu grupo';
+             } else if (enRonda) {
+               estadoTxt = p.empezado ? 'Expone ahora. ' + (pares.length > 1 ? dado : 'Le diste ' + p.mi_puntaje + ' de 100') : 'Expone ahora';
+               if (!ocultarBoton) boton = hecho ? 'Corregir' : 'Evaluar';
+             } else if (p.tarde) {
+               estadoTxt = (margen ? 'Su ronda se cerró: aún puedes evaluarlo unos minutos' : 'Evaluación tardía abierta: aún puedes enviar lo que falta') + (p.empezado ? ' (' + dado + ')' : '');
+               boton = 'Evaluar';
+             } else if (p.empezado) {
+               estadoTxt = 'Evaluado: ' + dado;
+               boton = 'Ver';
+               destino = '/evaluar/' + p.id;
+             } else if (p.expuso_en) {
+               estadoTxt = rondaPorId[p.id] && !rondaPorId[p.id].presente ? 'Ya expuso; no estabas conectado en su ronda' : 'Ya expuso; no enviaste tu evaluación en su ronda';
+             } else {
+               estadoTxt = 'Aún no expone';
+             }
+        %>
+          <li data-texto="<%= p.nombre.toLowerCase() %>">
+            <div class="persona-card <%= hecho ? 'hecho' : '' %> <%= enRonda ? 'en-ronda' : '' %>">
+              <span class="avatar" aria-hidden="true"><%- hecho ? icono('check', 18) : iniciales(p.nombre) %></span>
+              <div class="info">
+                <strong><%= p.nombre %></strong>
+                <span><%= estadoTxt %></span>
+              </div>
+              <% if (boton) { %><a class="btn <%= enRonda && !hecho ? '' : 'sec' %> chico" href="<%= destino %>"><%= boton %></a><% } %>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% }) %>
+  </section>
+  <% } %>
+<% } %>
+<%- include('partials/footer') %>

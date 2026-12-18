@@ -1,0 +1,108 @@
+<%- include('partials/header', { titulo: 'Mi resultado' }) %>
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><%= usuario.sesion_nombre %>, <%= fecha(usuario.sesion_fecha) %></p>
+    <h1>Mi resultado</h1>
+    <p class="lead"><% if (usuario.rubrica_defensa_id || usuario.rubrica_autoeval_id) { %>Cada nota es independiente y va sobre 100; no se promedian entre sí. El estado de aprobación se calcula con el Trabajo (<%= usuario.umbral %> puntos o más).<% } else { %>Tu nota es el promedio de las calificaciones que te dieron tus compañeros como jurado. Apruebas con <%= usuario.umbral %> puntos o más.<% } %></p>
+  </div>
+</div>
+
+<% if (!avance.habilitado) { const presencia = avance.motivo === 'poca-presencia';
+     const num = presencia ? avance.presentes : avance.hechas, den = presencia ? avance.presenciaRequerida : avance.requeridas;
+     const pct = den ? Math.round(num / den * 100) : 0; %>
+<section class="panel panel-pad bloqueo" id="bloqueo">
+  <div class="bloqueo-icono" aria-hidden="true">
+    <svg width="26" height="26" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8.5" rx="2"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/></svg>
+  </div>
+  <div class="bloqueo-txt">
+    <% if (presencia) { %>
+      <h2>Estuviste en pocas rondas</h2>
+      <p class="ink-2">Para ver tu nota debes haber estado conectado en más de la mitad de las rondas. Estuviste en <strong><%= avance.presentes %> de <%= avance.total %></strong>; se necesitan al menos <strong><%= avance.presenciaRequerida %></strong>. Si faltaste por un motivo justificado, habla con tu profesor: puede habilitar tu resultado.</p>
+    <% } else if (avance.motivo === 'falta-autoeval') { %>
+      <h2>Falta tu autoevaluación</h2>
+      <p class="ink-2">Tu resultado se desbloquea cuando envíes tu <a href="/autoevaluacion">autoevaluación</a>.</p>
+    <% } else { %>
+      <h2>Termina de evaluar para ver tu nota</h2>
+      <p class="ink-2">Tu resultado se desbloquea cuando evalúas al menos al <%= config.porcentajeParaVer %> % de los compañeros que expusieron mientras estabas conectado. <% if (usuario.rubrica_defensa_id) { %>Cada compañero cuenta cuando envías su Trabajo y su Defensa. <% } %>Llevas <strong><%= avance.hechas %> de <%= avance.requeridas %></strong>; te falta<%= avance.faltan === 1 ? '' : 'n' %> <strong><%= avance.faltan %></strong>. Si se cerró una ronda que no alcanzaste a evaluar, pide a tu profesor que la reabra.</p>
+    <% } %>
+    <div class="progreso-eval">
+      <div class="minibar" style="flex:1; min-width:160px" role="img" aria-label="<%= pct %>% del mínimo"><span style="width: <%= Math.min(100, pct) %>%"></span></div>
+      <span class="muted num"><%= num %> de <%= den %></span>
+    </div>
+    <div><a class="btn" href="/participantes">Seguir evaluando</a></div>
+  </div>
+</section>
+<% } else { const r = { ...resumen, umbral: usuario.umbral }; const e = estado(r); const falta = Math.max(0, config.minEvaluaciones - resumen.n_eval); %>
+<section class="panel panel-pad resultado-hero">
+  <%- include('partials/sello', { nota: resumen.promedio, est: e, animar: true }) %>
+  <div class="detalle">
+    <h2><%= e === 'aprobado' ? 'Aprobaste tu trabajo' : e === 'reprobado' ? 'Esta vez no alcanzaste el mínimo' : 'Tu nota aún no es definitiva' %></h2>
+    <div class="acciones">
+      <%- include('partials/estado', { e }) %>
+      <span class="muted small"><%= plural(resumen.n_eval, 'compañero te calificó', 'compañeros te calificaron') %></span>
+    </div>
+    <div>
+      <%- include('partials/regla', { valor: resumen.promedio ?? 0, est: e, escala: true, umbral: usuario.umbral }) %>
+    </div>
+    <p class="small ink-2">
+      <% if (falta > 0) { %>Te falta<%= falta === 1 ? '' : 'n' %> <%= falta %> calificación<%= falta === 1 ? '' : 'es' %> para tener un estado definitivo.
+      <% } else if (e === 'aprobado') { %>Alcanzas el mínimo de <%= usuario.umbral %> puntos de esta sesión.
+      <% } else { %>El mínimo para aprobar en esta sesión es <%= usuario.umbral %> puntos. Revisa el desglose para ver en qué criterios puedes mejorar.<% } %>
+    </p>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Desglose por criterio<%= defensa || autoeval ? ' · Trabajo' : '' %></h2>
+      <p>Puntos promedio que obtuviste en cada criterio y cuántas veces te dieron cada nivel (0 a 4).</p>
+    </div>
+  </div>
+  <div style="margin-top:12px"><%- include('partials/desglose', { desglose }) %></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Observaciones de tus compañeros</h2>
+      <p><%= comentarios.length ? 'Se muestran sin el nombre de quien las escribió.' : 'Nadie dejó observaciones todavía.' %></p>
+    </div>
+  </div>
+  <% if (comentarios.length) { %>
+    <ul class="observaciones-lista">
+      <% comentarios.forEach(c => { %><li><%= c %></li><% }) %>
+    </ul>
+  <% } else { %><div style="height:18px"></div><% } %>
+</section>
+
+<% if (defensa) { %>
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Defensa: <%= defensa.resumen.promedio ?? '—' %><small> / 100</small></h2>
+      <p><%= defensa.resumen.n_eval ? plural(defensa.resumen.n_eval, 'compañero te calificó', 'compañeros te calificaron') : 'Sin calificaciones todavía.' %></p>
+    </div>
+  </div>
+  <div style="margin-top:12px"><%- include('partials/desglose', { desglose: defensa.desglose }) %></div>
+  <% if (defensa.comentarios.length) { %>
+    <ul class="observaciones-lista">
+      <% defensa.comentarios.forEach(c => { %><li><%= c %></li><% }) %>
+    </ul>
+  <% } %>
+</section>
+<% } %>
+
+<% if (autoeval) { %>
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Autoevaluación: <%= autoeval.envio ? autoeval.envio.puntaje_total : '—' %><small> / 100</small></h2>
+      <p><% if (autoeval.envio) { %>La enviaste tú. <a href="/autoevaluacion">Ver mis respuestas</a><% } else if (autoeval.puedeEnviar) { %>Aún no la envías. <a href="/autoevaluacion">Autoevaluarme</a><% } else { %>Podrás hacerla después de exponer.<% } %></p>
+    </div>
+  </div>
+  <% if (autoeval.envio) { %><div style="margin-top:12px"><%- include('partials/desglose', { desglose: autoeval.desglose }) %></div><% } else { %><div style="height:18px"></div><% } %>
+</section>
+<% } %>
+<% } %>
+<%- include('partials/footer') %>

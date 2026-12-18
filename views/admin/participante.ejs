@@ -1,0 +1,76 @@
+<%- include('../partials/header', { titulo: p.nombre }) %>
+<%- include('_nav', { tituloPagina: 'Participantes' }) %>
+<a href="/admin/participantes" class="volver"><%- icono('flecha', 16) %>Todos los participantes</a>
+
+<section class="panel panel-pad resultado-hero">
+  <%- include('../partials/sello', { nota: resumen.promedio, est: estado, animar: false }) %>
+  <div class="detalle">
+    <div class="evaluando">
+      <span class="avatar" aria-hidden="true"><%= iniciales(p.nombre) %></span>
+      <div><h2 style="font-size:1.35rem"><%= p.nombre %></h2><span class="mono muted"><%= p.matricula %></span> <span class="muted small">· <a href="/admin/sesion/<%= p.sesion_id %>"><%= p.sesion_nombre %></a> · <%= fecha(p.sesion_fecha) %></span></div>
+    </div>
+    <div class="acciones">
+      <%- include('../partials/estado', { e: estado }) %>
+      <span class="muted small"><%= plural(recibidas.length, 'evaluación recibida', 'evaluaciones recibidas') %>, <%= plural(hechas.length, 'hecha', 'hechas') %></span>
+    </div>
+    <p class="small ink-2" id="acceso-resultado">Estuvo conectado en <strong><%= avance.presentes %> de <%= avance.total %></strong> rondas y evaluó a <strong><%= avance.hechas %></strong>.
+      <% if (avance.manual) { %>Puede ver su resultado porque lo habilitaste a mano.
+      <% } else if (avance.habilitado) { %>Puede ver su resultado.
+      <% } else if (avance.motivo === 'poca-presencia') { %>No puede ver su resultado: estuvo en pocas rondas (necesita <%= avance.presenciaRequerida %>).
+      <% } else if (avance.motivo === 'falta-autoeval') { %>No puede ver su resultado: falta su autoevaluación.
+      <% } else if (avance.motivo === 'falta-defensa') { %>No puede ver su resultado: le falta evaluar la Defensa.
+      <% } else { %>No puede ver su resultado: le falta<%= avance.faltan === 1 ? '' : 'n' %> <%= plural(avance.faltan, 'evaluación', 'evaluaciones').replace(/^\d+ /, '') %>.<% } %></p>
+    <%- include('../partials/regla', { valor: resumen.promedio ?? 0, est: estado, escala: true, umbral: p.umbral }) %>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Desglose por criterio</h2><p>Puntos promedio en cada criterio y cuántas veces recibió cada nivel (0 a 4).</p></div></div>
+  <div style="margin-top:12px"><%- include('../partials/desglose', { desglose }) %></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Evaluaciones recibidas</h2><p>El nivel que le dio cada compañero en cada criterio.</p></div></div>
+  <div style="margin-top:12px"><%- include('_tabla-evals', { lista: recibidas, volver: '/admin/participante/' + p.id, ocultar: 'evaluado' }) %></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Evaluaciones hechas</h2><p>Las evaluaciones que este estudiante hizo a otros.</p></div></div>
+  <div style="margin-top:12px"><%- include('_tabla-evals', { lista: hechas, volver: '/admin/participante/' + p.id, ocultar: 'evaluador' }) %></div>
+</section>
+
+<% if (defensa) { %>
+<section class="panel">
+  <div class="panel-head"><div><h2>Defensa: <%= defensa.resumen.promedio ?? '—' %><small> / 100</small></h2><p><%= plural(defensa.recibidas.length, 'evaluación recibida', 'evaluaciones recibidas') %>, <%= plural(defensa.hechas.length, 'hecha', 'hechas') %></p></div></div>
+  <div style="margin-top:12px"><%- include('../partials/desglose', { desglose: defensa.desglose }) %></div>
+  <div style="margin-top:12px"><%- include('_tabla-evals', { lista: defensa.recibidas, volver: '/admin/participante/' + p.id, ocultar: 'evaluado', instrumento: 'defensa' }) %></div>
+</section>
+<section class="panel">
+  <div class="panel-head"><div><h2>Defensas que evaluó</h2></div></div>
+  <div style="margin-top:12px"><%- include('_tabla-evals', { lista: defensa.hechas, volver: '/admin/participante/' + p.id, ocultar: 'evaluador', instrumento: 'defensa' }) %></div>
+</section>
+<% } %>
+<% if (autoeval) { %>
+<section class="panel">
+  <div class="panel-head"><div><h2>Autoevaluación: <%= autoeval[0] ? autoeval[0].puntaje_total : '—' %><small> / 100</small></h2><p>Si la eliminas, podrá enviarla de nuevo.</p></div></div>
+  <div style="margin-top:12px"><%- include('_tabla-evals', { lista: autoeval, volver: '/admin/participante/' + p.id, ocultar: 'evaluador', instrumento: 'autoeval' }) %></div>
+</section>
+<% } %>
+
+<% if (avance.manual || !avance.habilitado) { %>
+<form method="post" action="/admin/participante/<%= p.id %>/resultado" class="acciones">
+  <% if (avance.manual) { %>
+    <input type="hidden" name="permitir" value="0"><button class="btn sec">Quitar permiso para ver su resultado</button>
+    <span class="muted small">Volverá a depender de la regla de presencia y evaluaciones.</span>
+  <% } else { %>
+    <input type="hidden" name="permitir" value="1"><button class="btn sec">Permitir ver su resultado</button>
+    <span class="muted small">Por ejemplo, si faltó a rondas con justificación.</span>
+  <% } %>
+</form>
+<% } %>
+<p class="acciones muted small"><% if (p.cuenta_id) { %>Ya se unió con su cuenta. Si olvida su contraseña, la recupera desde la pantalla de inicio.<% } else { %>Aún no se une: debe crear su cuenta y entrar con el código de la sesión usando la matrícula <span class="mono"><%= p.matricula %></span>.<% } %></p>
+<form method="post" action="/admin/participante/<%= p.id %>/borrar" class="acciones">
+  <button class="btn peligro" data-confirmar="¿Eliminar a <%= p.nombre %>?" data-detalle="Se borrarán sus <%= recibidas.length %> evaluaciones recibidas y <%= hechas.length %> hechas. No se puede deshacer." data-escribir="<%= p.matricula %>" data-accion="Eliminar participante"><%- icono('basura', 16) %>Eliminar participante</button>
+  <span class="muted small">Borra también todas sus evaluaciones hechas y recibidas.</span>
+</form>
+<%- include('../partials/footer') %>

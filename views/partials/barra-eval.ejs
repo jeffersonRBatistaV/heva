@@ -1,0 +1,13 @@
+<%# Total en vivo y botón de envío. Parámetros: bloqueada, textoBoton, sinCriterios, sinUmbral (no compara con el mínimo) %>
+<% const conUmbral = !locals.sinUmbral; %>
+<div class="panel barra-eval">
+  <div>
+    <div class="total"><span id="total">0</span><small>/100</small></div>
+    <div class="veredicto" id="veredicto"></div>
+  </div>
+  <div>
+    <div class="regla" id="regla-eval" style="--v: 0<% if (conUmbral) { %>; --umbral: <%= usuario.umbral %><% } %>"><span class="fill"></span><% if (conUmbral) { %><span class="umbral"></span><% } %></div>
+    <div class="regla-escala" aria-hidden="true"><span>0</span><% if (conUmbral) { %><span class="u" style="left: <%= usuario.umbral %>%"><%= usuario.umbral %></span><% } %><span>100</span></div>
+  </div>
+  <% if (!bloqueada) { %><button class="btn grande" id="btn-enviar" <%= sinCriterios ? 'disabled' : '' %>><%= textoBoton %></button><% } %>
+</div>

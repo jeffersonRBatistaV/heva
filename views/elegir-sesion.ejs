@@ -1,0 +1,51 @@
+<%- include('partials/header', { titulo: 'Elegir sesión' }) %>
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><%= cuenta.nombre %></p>
+    <h1>Mis sesiones</h1>
+    <p class="lead">Las sesiones en que participas como estudiante. Elige una para evaluar a tus compañeros y consultar tu resultado.</p>
+  </div>
+</div>
+
+<section class="panel panel-pad">
+  <h2>Unirme a una sesión</h2>
+  <form method="post" action="/unirse" class="campos-par">
+    <div class="campo">
+      <label for="e-codigo">Código de la sesión</label>
+      <input id="e-codigo" class="mono-in" name="codigo" maxlength="20" required autocapitalize="characters" spellcheck="false">
+    </div>
+    <div class="campo">
+      <label for="e-matricula">Matrícula (opcional)</label>
+      <input id="e-matricula" class="mono-in" name="matricula" maxlength="30" autocapitalize="characters" spellcheck="false">
+    </div>
+    <div><button class="btn">Unirme</button></div>
+  </form>
+</section>
+<section class="panel panel-pad">
+  <h2>Como profesor</h2>
+  <p class="muted"><%= misSesiones ? 'Tienes ' + plural(misSesiones, 'sesión', 'sesiones') + ' propias.' : 'Aún no has creado sesiones. Crea una para evaluar a tus estudiantes.' %></p>
+  <a class="btn sec" href="/admin/sesiones">Ir al panel del profesor</a>
+</section>
+
+<% if (!inscripciones.length) { %>
+<p class="muted">Todavía no participas en ninguna sesión como estudiante. Únete con el código que te dio tu profesor.</p>
+<% } else { %>
+<section class="tarjetas" aria-label="Mis sesiones">
+<% inscripciones.forEach((p) => { const esActual = p.id === actual; %>
+  <form method="post" action="/elegir-sesion" class="panel sesion-card">
+    <input type="hidden" name="sesion_id" value="<%= p.sesion_id %>">
+    <div>
+      <p class="eyebrow"><%= p.abierta ? 'Abierta' : 'Cerrada' %><%= esActual ? ' · Sesión actual' : '' %></p>
+      <p class="muted small"><span class="chip-info ronda-<%= p.resumenRonda.estado %>"><%- icono(p.resumenRonda.estado === 'abierta' ? 'check' : p.resumenRonda.estado === 'cerrada' ? 'reloj' : 'x', 12) %><%= p.resumenRonda.texto %></span></p>
+      <h2><%= p.sesion_nombre %></h2>
+      <p class="muted"><%= fecha(p.sesion_fecha) %></p>
+    </div>
+    <div class="card-acciones">
+      <button class="btn <%= esActual ? 'sec' : '' %>"><%= esActual ? 'Seguir en esta sesión' : 'Entrar en esta sesión' %></button>
+    </div>
+  </form>
+<% }) %>
+</section>
+<p class="muted">Tu cuenta sirve para todas tus sesiones.</p>
+<% } %>
+<%- include('partials/footer') %>

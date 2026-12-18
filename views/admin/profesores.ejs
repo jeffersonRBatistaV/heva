@@ -1,0 +1,74 @@
+<%- include('../partials/header', { titulo: 'Profesores' }) %>
+<%- include('_nav', { tituloPagina: 'Cuentas', bajada: 'Todas las cuentas de la plataforma, con su último ingreso. Cualquiera crea la suya; desde aquí puedes ver su panel para dar soporte, desactivarla o darle una contraseña temporal.', exportar: false }) %>
+<%
+  const pendientes = profesores.filter(p => p.estado === 'pendiente');
+  const activos = profesores.filter(p => p.estado === 'activo');
+  const desactivados = profesores.filter(p => p.estado === 'desactivado');
+  const sesionesTxt = (n) => n === 1 ? '1 sesión' : n + ' sesiones';
+%>
+
+<% if (temporal) { %>
+<section class="panel panel-pad aviso-temporal" role="status">
+  <h2>Contraseña temporal de <%= temporal.nombre %></h2>
+  <p>Dásela por un medio privado. Solo se muestra esta vez. Al entrar con <strong><%= temporal.correo %></strong> tendrá que cambiarla.</p>
+  <p class="clave-temporal mono"><%= temporal.clave %></p>
+</section>
+<% } %>
+
+<% if (pendientes.length) { %>
+<section class="panel panel-pad lista-cuentas" aria-labelledby="t-pendientes">
+  <h2 id="t-pendientes">Solicitudes pendientes <span class="cuenta"><%= pendientes.length %></span></h2>
+  <% if (!pendientes.length) { %>
+    <p class="muted small">No hay solicitudes. Quien quiera una cuenta la pide desde la pantalla de inicio, en "Profesor", con "Solicitar una".</p>
+  <% } else { %>
+    <ul class="cuentas">
+      <% pendientes.forEach(p => { %>
+        <li>
+          <div class="persona"><strong><%= p.nombre %></strong><span><%= p.correo %> · pidió la cuenta el <%= fecha(p.creado_en.slice(0, 10)) %></span></div>
+          <div class="acciones">
+            <form method="post" action="/admin/profesor/<%= p.id %>/aceptar"><button class="btn chico">Aceptar</button></form>
+            <form method="post" action="/admin/profesor/<%= p.id %>/rechazar"><button class="btn sec chico" data-confirmar="¿Rechazar la solicitud de <%= p.nombre %>?" data-detalle="Se borra la solicitud. Si fue un error, puede volver a pedir la cuenta." data-accion="Rechazar">Rechazar</button></form>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+<% } %>
+
+<section class="panel panel-pad lista-cuentas" aria-labelledby="t-activos">
+  <h2 id="t-activos">Cuentas activas <span class="cuenta"><%= activos.length %></span></h2>
+  <% if (!activos.length) { %>
+    <p class="muted small">Todavía no hay cuentas.</p>
+  <% } else { %>
+    <ul class="cuentas">
+      <% activos.forEach(p => { %>
+        <li>
+          <div class="persona"><strong><%= p.nombre %></strong><span><%= p.correo %> · <%= sesionesTxt(p.n_sesiones) %> · <%= p.n_inscripciones === 1 ? 'en 1 sesión como estudiante' : 'en ' + p.n_inscripciones + ' sesiones como estudiante' %> · <%= p.ultimo_ingreso ? 'último ingreso ' + fecha(p.ultimo_ingreso.slice(0, 10)) + ' ' + p.ultimo_ingreso.slice(11, 16) + ' UTC' : 'nunca ha entrado' %><%= p.verificado ? '' : ' · sin confirmar el correo' %></span></div>
+          <div class="acciones">
+            <form method="post" action="/admin/profesor/<%= p.id %>/ver"><button class="btn chico">Ver su panel</button></form>
+            <form method="post" action="/admin/profesor/<%= p.id %>/clave"><button class="btn sec chico" data-confirmar="¿Restablecer la contraseña de <%= p.nombre %>?" data-detalle="Se crea una contraseña temporal que verás una sola vez. La actual deja de servir y sus sesiones abiertas se cierran." data-accion="Restablecer">Restablecer contraseña</button></form>
+            <form method="post" action="/admin/profesor/<%= p.id %>/desactivar"><button class="link peligro" data-confirmar="¿Desactivar a <%= p.nombre %>?" data-detalle="Ya no podrá entrar. Sus sesiones, estudiantes y notas se conservan, y puedes reactivarlo cuando quieras." data-accion="Desactivar">Desactivar</button></form>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+
+<% if (desactivados.length) { %>
+<section class="panel panel-pad lista-cuentas" aria-labelledby="t-desactivados">
+  <h2 id="t-desactivados">Desactivados <span class="cuenta"><%= desactivados.length %></span></h2>
+  <ul class="cuentas">
+    <% desactivados.forEach(p => { %>
+      <li>
+        <div class="persona"><strong><%= p.nombre %></strong><span><%= p.correo %> · <%= sesionesTxt(p.n_sesiones) %></span></div>
+        <div class="acciones">
+          <form method="post" action="/admin/profesor/<%= p.id %>/reactivar"><button class="btn sec chico">Reactivar</button></form>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+<% } %>
+<%- include('../partials/footer') %>

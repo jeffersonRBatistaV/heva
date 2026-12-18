@@ -1,0 +1,20 @@
+<%- include('partials/header', { titulo: 'Recuperar contraseña' }) %>
+<div class="page-head">
+  <div>
+    <h1>Recuperar contraseña</h1>
+    <p class="lead"><%= enviado ? 'Si hay una cuenta con ' + correo + ', te enviamos un enlace para crear una contraseña nueva. Vale 1 hora y se usa una sola vez. Revisa también el correo no deseado.' : 'Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.' %></p>
+  </div>
+</div>
+<% if (!enviado) { %>
+<section class="panel panel-pad">
+  <form method="post" action="/recuperar" class="ingreso-form">
+    <div class="campo">
+      <label for="rp-correo">Correo</label>
+      <input id="rp-correo" name="correo" type="email" value="<%= correo %>" maxlength="120" required autocomplete="email" spellcheck="false" placeholder="nombre@correo.com">
+    </div>
+    <button class="btn">Enviarme el enlace</button>
+  </form>
+</section>
+<% } %>
+<p><a href="/">Volver a entrar</a></p>
+<%- include('partials/footer') %>

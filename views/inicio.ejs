@@ -1,0 +1,79 @@
+<%- include('partials/header', { titulo: modo === 'registro' ? 'Crear cuenta' : 'Ingreso', sinBarra: true }) %>
+<section class="inicio con-escena">
+  <section class="portada-escena" aria-label="Presentación">
+    <div class="portada-titulo">
+      <h1><%= config.nombre %></h1>
+      <p class="lead">Heteroevaluación: evaluación entre compañeros con rúbrica, por rondas de exposición. Con una sola cuenta creas tus sesiones como profesor o te unes a las de otros como estudiante.</p>
+    </div>
+    <div class="escena-lienzo"><%- include('partials/escena-jurado') %></div>
+  </section>
+
+  <div class="lado-ingreso">
+  <div class="panel entrar" id="ingreso">
+    <!-- Entrar: correo y contraseña -->
+    <form method="post" action="/entrar" class="ingreso-form" data-panel="entrar" <%= modo === 'entrar' ? '' : 'hidden' %>>
+      <% if (fija) { %><input type="hidden" name="codigo" value="<%= fija.codigo %>"><% } %>
+      <div>
+        <h2>Entrar</h2>
+        <p class="sub"><%= fija ? 'Para unirte a ' + fija.nombre + ', entra con tu cuenta o crea una.' : 'Con el correo y la contraseña de tu cuenta.' %></p>
+      </div>
+      <% if (aviso) { %><p class="aviso-clave" role="status"><%- icono('check', 16) %><span><%= aviso %></span></p><% } %>
+      <div class="campo">
+        <label for="correo">Correo</label>
+        <input id="correo" name="correo" type="email" value="<%= correo %>" maxlength="120" required autocomplete="username" spellcheck="false" placeholder="nombre@correo.com">
+      </div>
+      <div class="campo">
+        <label for="clave">Contraseña</label>
+        <input id="clave" name="clave" type="password" maxlength="100" required autocomplete="current-password">
+      </div>
+      <% if (error) { %><p class="error" role="alert"><%- icono('alerta', 16) %><span><%= error %></span></p><% } %>
+      <button class="btn grande">Entrar</button>
+      <p class="cambio-modo"><a href="/recuperar">¿Olvidaste tu contraseña?</a></p>
+      <p class="cambio-modo">¿No tienes cuenta? <button type="button" class="link" data-modo="registro">Crear una</button></p>
+    </form>
+
+    <!-- Crear cuenta: queda activa al momento -->
+    <form method="post" action="/registro" class="ingreso-form" data-panel="registro" <%= modo === 'registro' ? '' : 'hidden' %> novalidate>
+      <% if (fija) { %><input type="hidden" name="codigo" value="<%= fija.codigo %>"><% } %>
+      <div>
+        <h2>Crear cuenta</h2>
+        <p class="sub"><%= fija ? 'Después te unirás a ' + fija.nombre + '. ' : '' %>Sirve para crear tus sesiones y para unirte a las de otros.</p>
+      </div>
+      <div class="campo">
+        <label for="r-nombre">Nombre completo</label>
+        <input id="r-nombre" name="nombre" value="<%= registro.nombre || '' %>" maxlength="80" required autocomplete="name">
+        <span class="ayuda">Así te verán tus profesores y compañeros.</span>
+      </div>
+      <div class="campo">
+        <label for="r-correo">Correo</label>
+        <input id="r-correo" name="correo" type="email" value="<%= registro.correo || '' %>" maxlength="120" required autocomplete="email" spellcheck="false" placeholder="nombre@correo.com">
+      </div>
+      <div class="campos-par">
+      <div class="campo">
+        <label for="r-clave">Contraseña</label>
+        <input id="r-clave" name="clave" type="password" minlength="8" maxlength="100" required autocomplete="new-password">
+        <span class="ayuda">Al menos 8 caracteres.</span>
+      </div>
+      <div class="campo">
+        <label for="r-repetir">Repite la contraseña</label>
+        <input id="r-repetir" name="repetir" type="password" minlength="8" maxlength="100" required autocomplete="new-password">
+      </div>
+      </div>
+      <label class="check-linea"><input type="checkbox" name="terminos" value="1" required> Acepto los <a href="/terminos" target="_blank" rel="noopener">términos y la política de privacidad</a>.</label>
+      <% if (errorRegistro) { %><p class="error" role="alert"><%- icono('alerta', 16) %><span><%= errorRegistro %></span></p><% } %>
+      <button class="btn grande">Crear cuenta</button>
+      <p class="cambio-modo">¿Ya tienes cuenta? <button type="button" class="link" data-modo="entrar">Entrar</button></p>
+    </form>
+  </div>
+
+  <div>
+    <ol class="pasos compactos">
+      <li><div><strong>Como profesor</strong><span>Crea una sesión, elige la rúbrica y comparte el código o el enlace. Abre la ronda de quien expone y revisa los resultados.</span></div></li>
+      <li><div><strong>Como estudiante</strong><span>Únete con el código que te dio tu profesor. En cada ronda calificas a quien expone de <%= escala[0] %> (0) a <%= escala[4] %> (4).</span></div></li>
+      <li><div><strong>Tu resultado</strong><span>Se habilita cuando evalúas al menos al <%= config.porcentajeParaVer %> % de los compañeros que expusieron mientras estabas conectado.</span></div></li>
+    </ol>
+    <p class="instructivo"><a href="/instructivo">Leer el instructivo completo</a></p>
+  </div>
+  </div>
+</section>
+<%- include('partials/footer', { sinBarra: true }) %>

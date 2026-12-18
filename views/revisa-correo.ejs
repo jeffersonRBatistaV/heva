@@ -1,0 +1,19 @@
+<%- include('partials/header', { titulo }) %>
+<div class="page-head">
+  <div>
+    <h1><%= titulo %></h1>
+    <p class="lead"><%= texto %></p>
+  </div>
+</div>
+<section class="panel panel-pad">
+  <form method="post" action="/confirmar/reenviar" class="ingreso-form">
+    <% if (codigo) { %><input type="hidden" name="codigo" value="<%= codigo %>"><% } %>
+    <div class="campo">
+      <label for="rc-correo">Correo</label>
+      <input id="rc-correo" name="correo" type="email" value="<%= correo %>" maxlength="120" required autocomplete="email" spellcheck="false">
+    </div>
+    <button class="btn sec">Enviarme otro enlace</button>
+  </form>
+</section>
+<p><a href="/">Volver a entrar</a></p>
+<%- include('partials/footer') %>

@@ -1,0 +1,29 @@
+<%- include('partials/header', { titulo: 'Autoevaluación' }) %>
+<a href="/participantes" class="volver"><%- icono('flecha', 16) %>Volver a la lista</a>
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><%= usuario.sesion_nombre %>, <%= fecha(usuario.sesion_fecha) %></p>
+    <h1>Autoevaluación</h1>
+    <p class="lead"><%= existente
+      ? 'Así te calificaste. Ya la enviaste y no se puede modificar.'
+      : 'Califica tu propio trabajo escrito y tu defensa. Se envía una sola vez: revísala antes de enviar.' %></p>
+  </div>
+</div>
+<form method="post" action="/autoevaluacion" id="form-eval" style="display:grid; gap:16px">
+  <fieldset <%= existente ? 'disabled' : '' %> style="border:0; padding:0; margin:0; min-width:0; display:grid; gap:16px">
+    <% bloques.forEach(b => { %>
+      <h2><%= b.titulo %></h2>
+      <%- include('partials/criterios', { criterios: b.criterios, selecciones }) %>
+    <% }) %>
+    <% if (total && (!existente || comentario)) { %>
+    <div class="panel panel-pad campo observaciones">
+      <label for="comentario">Observaciones <span class="muted" style="font-weight:400">(opcional)</span></label>
+      <textarea id="comentario" name="comentario" maxlength="600" rows="3" placeholder="Qué te salió bien y qué mejorarías"><%= comentario %></textarea>
+      <span class="ayuda">Las ve tu profesor. Máximo 600 caracteres.</span>
+    </div>
+    <% } %>
+  </fieldset>
+  <% if (!total) { %><div class="panel vacio"><strong>La rúbrica de autoevaluación no tiene criterios</strong><span>Avísale a tu profesor.</span></div><% } %>
+  <%- include('partials/barra-eval', { bloqueada: existente, textoBoton: 'Enviar autoevaluación', sinCriterios: !total, sinUmbral: true }) %>
+</form>
+<%- include('partials/footer') %>

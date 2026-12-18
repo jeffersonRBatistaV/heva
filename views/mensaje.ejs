@@ -1,0 +1,7 @@
+<%- include('partials/header', { titulo }) %>
+<div class="panel vacio" style="padding:56px 20px">
+  <strong style="font-size:1.4rem"><%= titulo %></strong>
+  <span><%= texto %></span>
+  <a class="btn sec" href="<%= typeof enlace !== 'undefined' ? enlace : '/' %>" style="margin-top:12px"><%= typeof enlaceTexto !== 'undefined' ? enlaceTexto : 'Volver al inicio' %></a>
+</div>
+<%- include('partials/footer') %>
